@@ -1,0 +1,40 @@
+
+.dialog.deskView{width:min(1080px,100%)}
+.desk{padding:20px 24px;overflow-wrap:anywhere}
+.desk h3{font-size:17px;margin:0 0 10px;line-height:1.45}
+.desk p,.desk small{color:#526984}
+.deskTools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.deskGrid{display:grid;grid-template-columns:256px minmax(0,1fr);gap:25px;margin-top:19px}
+.deskGrid .deskNav{display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);padding-right:16px}
+.deskGrid .deskNav button{border:1px solid transparent;margin:0 0 3px;width:100%;font-size:14px;text-align:left;display:flex;align-items:center;justify-content:space-between;padding:12px;gap:7px;height:auto}
+.deskGrid .deskNav button:hover:not(:disabled){background:#eff5fb;color:#144f98}
+.deskGrid .deskNav button.on{background:#edf4ff;color:#1656bd;border-color:#cbdffa}
+.deskGrid .deskNav button small{display:block;letter-spacing:.5px;line-height:1.3;font-size:11px}
+.deskGrid .deskNav em{font-size:12px;color:#59738a;font-style:normal}
+.deskGrid .deskNav em.approved{color:#006d5c}.deskGrid .deskNav em.recheck,.deskGrid .deskNav em.returned{color:#af4e17}
+.deskGrid .deskNav p{margin-top:13px;font-size:13px;padding:15px 10px;border-top:1px solid var(--line)}
+.deskInputs{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.desk .field{margin:0 0 12px;font-size:13px}
+.desk .field :is(input,select,textarea){display:block;width:100%;max-width:100%;font-size:14px}
+.deskGrid .deskTools{padding-top:15px;border-top:1px solid var(--line);margin-top:15px}
+.deskSource{font-size:13px;line-height:1.65;background:#f1f5f8;color:#395674;border-radius:6px;padding:10px 12px;margin:9px 0 16px}
+.deskBlock,.deskMsg{padding:12px 15px;background:#fff4df;color:#8c4214;border-radius:6px;font-size:13px;margin-bottom:14px}
+.deskMsg{background:#e4f5f2;color:#087566;margin:16px 0 0}.deskMsg.err{background:#fff0e4;color:#933709}
+.deskPrior{margin:12px 0}.deskPrior summary{font-size:14px;color:#165aba}
+.deskExamples{margin:18px 0 0}
+.deskExamples>p{margin-bottom:15px}
+.deskCase{display:grid;grid-template-columns:85px minmax(0,1fr) 90px 99px;border-top:1px solid var(--line);padding:12px 4px;gap:12px;align-items:center}
+.deskCase small{display:block;font-size:12px}
+.deskCase span{color:#526984;font-size:13px}
+@media(max-width:790px){
+ .desk{padding:14px}.desk .row{flex-wrap:wrap}
+ .deskGrid{grid-template-columns:1fr;gap:15px}
+ .deskGrid .deskNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-right:0;border:0;gap:2px}
+ .deskGrid .deskNav h3,.deskGrid .deskNav p{grid-column:1/-1;margin:0}
+ .deskGrid .deskNav button{font-size:12px;white-space:normal;gap:3px;padding:7px}
+ .deskGrid .deskNav em{font-size:11px;white-space:nowrap}
+ .deskGrid .deskNav p{padding:8px 2px}
+ .deskInputs{grid-template-columns:1fr}
+ .deskCase{grid-template-columns:82px minmax(0,1fr);gap:5px}
+ .deskTools .row{gap:5px}.deskTools button{font-size:12px;padding:7px 9px}
+}

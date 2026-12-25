@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>阈值、误报与漏报 · 工单 02</title>
+<style>
+:root{color:#152c43;background:#f2f5f8;font:15px/1.65 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;--blue:#155dc5;--green:#087365;--rust:#b4491b;--line:#dce4eb;--secondary:#536b80;font-variant-numeric:tabular-nums}*{box-sizing:border-box}
+body,h1,h2,p{margin:0}main{max-width:1156px;padding:32px 26px 46px;margin:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #b6c7d5;padding-bottom:12px}
+header strong{letter-spacing:1px;color:#155176}a{color:#195da5;text-underline-offset:4px;text-decoration-thickness:1px}
+.hero{margin:24px 0 20px;display:flex;gap:20px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(25px,3.2vw,37px);line-height:1.35;letter-spacing:-1px;margin:0 0 6px}h2{font-size:18px}p{color:var(--secondary)}button,select,input{font:inherit;cursor:pointer}
+button,select{border:1px solid #bdccd9;background:white;color:inherit;border-radius:6px;padding:7px 12px;font-size:14px}
+select{width:100%}button{font-weight:600}button:hover{background:#e9f2ff;border-color:#2164ae}button:first-child{color:#fff;background:#145fc2;border-color:#145fc2}button:first-child:hover{background:#104e98}
+section{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden}.filters{display:grid;grid-template-columns:1.32fr 1fr .8fr;gap:18px;background:#f9fbfd;border-bottom:1px solid var(--line);padding:16px 24px}
+label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:13px}label select{font-weight:400}.viz{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:32px;padding:23px 26px}
+.viz>div{min-width:0}.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;align-items:center}.a,.b,.c{display:flex;align-items:center;gap:6px}.a{color:var(--rust)}.b{color:var(--blue)}.c{color:var(--green)}
+.a:before,.b:before,.c:before{content:"";display:block;width:20px;border-top:3px solid}.b:before{border-top-style:dashed}.c:before{border-top-style:dotted}
+#chart{display:block;width:100%;height:auto;margin:12px 0 0;cursor:crosshair;touch-action:pan-y;user-select:none}
+.slide{display:flex;align-items:center;gap:15px}input{accent-color:var(--blue);width:100%;margin:0;min-height:22px}.slide output{min-width:87px;text-align:right;font-size:22px;font-weight:650}
+.actions{display:flex;gap:12px;margin:10px 0 6px}.hint{font-size:13px;color:var(--secondary)}aside{border-left:1px solid var(--line);padding-left:26px}.matrix{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:16px 0 14px}
+.matrix div{border-top:2px solid var(--line);padding-top:8px}small{font-size:13px;color:var(--secondary)}.matrix b{display:block;font-size:26px;font-weight:650;line-height:1.4}
+#fp{color:var(--rust)}#fn{color:var(--blue)}#diff{background:#f2f6f9;padding:11px 14px;font-size:14px;color:#1e405a;border-radius:7px}
+#detail{margin:12px 0;font-size:13.5px;color:#3c536a}
+.foot{padding:14px 24px;background:#f9fbfd;border-top:1px solid var(--line);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.foot code{font:13px Consolas,monospace;color:#364a64;overflow-wrap:anywhere}
+.links{display:flex;gap:20px;align-items:center}.note{padding:21px 2px 0;font-size:14px}.note p{margin-top:6px}#note{color:#874314}
+:focus-visible{outline:3px solid #8ec9ff;outline-offset:3px}
+@media(max-width:845px){.viz{grid-template-columns:1fr;gap:20px}aside{border-left:0;border-top:1px solid var(--line);padding:18px 0 0}.matrix{grid-template-columns:repeat(4,1fr)}.hero{align-items:start}.filters{gap:10px;padding:15px}.hero .links{display:none}}
+@media(max-width:650px){main{padding:15px 12px 24px}.viz{padding:15px}.filters{grid-template-columns:1fr 1fr}.filters label:first-child{grid-column:1/-1}.matrix{grid-template-columns:1fr 1fr}.foot{padding:15px}.legend{gap:10px}.hero{margin:17px 0}select{font-size:13px;padding:6px}header{font-size:13px}.actions{gap:8px}.actions button{font-size:13px}#chart{height:auto;margin:12px -4px 0;width:calc(100% + 8px)}}
+@media print{body,main{background:#fff}main{padding:0}.actions,header a,.links{display:none}.viz{display:block}.matrix{grid-template-columns:repeat(4,1fr)}aside{border:0;padding:12px 0}section{break-inside:avoid}svg{max-height:270px}}
+</style>
+</head>
+<body><main>
+<header><strong>工业产品智能质检　/　工单 02</strong><a href="../../methods.md">查看评测方法</a></header>
+<div class="hero"><div><h1>调高报警阈值，漏检会增加多少？</h1><p>用保存的真实分数重放判定。拖动滑杆或点选曲线，查看误报和漏报怎么变化。</p></div><div class="links"><a href="curves.csv" download>下载全部曲线数据</a></div></div>
+<section>
+<div class="filters">
+<label>测试范围<select id="task"><option value="D04/extended">D04　水泵 · 完整留出机组</option><option value="D04/test">D04　水泵 · 均衡测试</option><option value="D05/test">D05　水泵 · 跨域测试</option><option value="D01/test">D01　PCB 缺陷检测</option><option value="D03/test">D03　铸件 OK / NG</option></select></label>
+<label>模型版本<select id="variant"><option value="baseline">主基线</option><option value="control">对照</option><option value="pilot" selected>补充实验</option></select></label>
+<label>分组<select id="group"></select></label></div>
+<div class="viz"><div>
+<div class="legend"><span class="a" id="alarm">误报率</span><span class="b">漏报率</span><span class="c">F1</span></div>
+<svg id="chart" viewBox="0 0 655 288" aria-label="误报率、漏报率及 F1 随阈值变化的折线图" role="img"></svg>
+<div class="slide"><input type="range" id="level" step="1" min="0" max="100" aria-label="重放判定阈值"><output for="level" id="value"></output></div>
+<div class="actions"><button id="reset">回到实验阈值</button><button id="half">试用 0.50</button></div>
+<div class="hint" id="rule"></div>
+</div><aside aria-live="polite">
+<h2>当前阈值下的判定</h2><p id="cohort" class="hint"></p>
+<div class="matrix"><div><small id="fpname">误报</small><b id="fp"></b><small id="far"></small></div><div><small id="fnname">漏报</small><b id="fn"></b><small id="fnr"></small></div><div><small>召回率</small><b id="recall"></b></div><div><small>F1</small><b id="f1"></b></div></div>
+<div id="diff"></div><div id="detail"></div><div id="note" class="hint"></div></aside></div>
+<div class="foot"><div><span>实验　</span><code id="run"></code>　 <a id="raw">原报告</a></div>
+<div class="links"><a href="replay.json">实跑核对</a><a href="fixed.csv" download>0.50 明细</a><a href="curves.csv" download>全表 CSV</a></div></div>
+</section>
+<div class="note"><h2>如何解读</h2><p id="explain"></p>
+<p>本页为事后敏感性分析，曲线只连接已计算的阈值。操作不会写回模型、用例判定或原实验。部署前应由业务人员确认漏检和误拦代价，在开发数据上定阈值，并用新批次验证。</p>
+<p>D02 的图像和像素阈值随品类变化，另见 <a href="../tables/by_category.csv">逐品类结果</a>。单一类别或分母为零时，相应指标显示为破折号。</p></div>
+</main>
+<script>
+'use strict';
+const records=__QC_SERIES__;
+const id=x=>document.getElementById(x);
+const put=(x,t)=>id(x).textContent=t;
+const rate=x=>x==null?'—':(x*100).toFixed(1)+'%';
+const fmt=x=>x==null?'—':x.toFixed(4);
+const th=x=>x===Math.round(x*100)/100?x.toFixed(2):x.toFixed(5);
+const num=x=>x.toLocaleString('zh-CN');
+const sv=id('chart'),slider=id('level');
+const models={D01:['YOLO11n','全模板训练','局部复判'],D03:['ResNet18','冻结分类骨干','近邻隔离重训'],D04:['Log-Mel CNN','逐段归一化','多噪声训练'],D05:['Log-Mel CNN','逐段归一化','多噪声训练']};
+let series;
+function refresh(mode){
+ const [ds,scope]=id('task').value.split('/');
+ const vs=id('variant'),group=id('group');
+ ['主基线','对照','补充'].forEach((v,i)=>vs.options[i].textContent=v+' · '+models[ds][i]);
+ const sets=records.filter(r=>r.dataset===ds&&r.scope===scope&&r.variant===vs.value);
+ if(mode==='dataset'){
+   group.replaceChildren(...sets.map(r=>new Option(({'6 dB':'+6 dB',source:'来源域',target:'目标域'})[r.condition]||r.condition,r.condition)));
+   group.disabled=sets.length===1;
+ }
+ series=sets.find(r=>r.condition===group.value)||sets[0];
+ slider.max=series.values.length-1;
+ slider.value=series.default_index;
+ put('run',series.run_id);
+ id('raw').href='../../../experiments/runs/'+series.run_id+'/report.html';
+ const pcb=ds==='D01';
+ put('alarm',pcb?'参考板误报率':'误报率');
+ put('fpname',pcb?'有误报的参考板':ds==='D03'?'误拦 OK 件':'正常误报');
+ put('fnname',pcb?'漏掉的缺陷框':ds==='D03'?'漏放 NG 件':'异常漏报');
+ put('rule',(pcb?'保留置信度大于或等于阈值的候选框。':'分数大于或等于阈值时判为'+(ds==='D03'?' NG。':'异常。'))+'原实验阈值为 '+th(series.default_threshold)+'。');
+ const notes={D01:'参考板误报率按图计算，至少出现一个误报框即计入。与真实缺陷框按同类且 IoU ≥ 0.5 匹配后，漏报率、精确率、召回率和 F1 按框计算。保留既有 NMS 结果。',
+ D03:'以 NG 为正类。误拦会增加人工复检量，漏放会增加缺陷外流风险。当前测试中的高分只能说明这批铸件的情况。',
+ D04:'完整留出机组包含 1,138 个编号的三档混音，共 3,414 段。均衡测试的 576 段都包含在其中。两个范围的异常比例相差很大，实际分选的精确率也可能明显不同。',
+ D05:'三种模型均直接复用相应 D04 的权重与阈值。来源域和目标域各 600 段。每域的正常与异常各占一半，不能据此推断真实故障发生率。'};
+ put('explain',notes[ds]);
+ put('note',series.default_threshold===0?'验证集选出的阈值为 0，导致全部报警。0.50 为演示值。':'0.50 仅用于比较，是否适用需另行验证。');
+ update();
+}
+const px=x=>58+574*x,py=y=>243-220*y;
+function plot(r){
+ const arr=series.values;
+ let html='';
+ for(let i=0;i<=4;i++){
+   let y=py(i/4);
+   html+='<path d="M58 '+y+'H632" stroke="#d8e3eb"/><text x="47" y="'+(y+5)+'" text-anchor="end">'+(i*25)+'%</text>';
+ }
+ for(let i=0;i<=5;i++)html+='<text x="'+px(i/5)+'" y="269" text-anchor="middle">'+(i/5).toFixed(1)+'</text>';
+ const spec=[['alarm_rate','#b4491b',''],['miss_rate','#155dc5','9 5'],['f1','#087365','2 5']];
+ for(const [key,color,dash] of spec){
+   let d='',start=true;
+   for(const v of arr){
+     if(v[key]==null){start=true;continue}
+     d+=(start?'M':'L')+px(v.threshold).toFixed(3)+' '+py(v[key]).toFixed(3);start=false;
+   }
+   html+='<path d="'+d+'" stroke="'+color+'" stroke-width="2.9" stroke-linecap="round" fill="none" stroke-dasharray="'+dash+'"/>';
+ }
+ const x=px(r.threshold);
+ html+='<path d="M'+x+' 15 V247" stroke="#102d46" stroke-width="1.6"/>';
+ for(const [key,color] of spec)if(r[key]!=null)html+='<circle cx="'+x+'" cy="'+py(r[key])+'" r="5" stroke="#fff" stroke-width="1.5" fill="'+color+'"/>';
+ sv.innerHTML='<g fill="#4b647b" font-size="'+(innerWidth<650?'18':'14')+'">'+html+'</g>';
+}
+function update(){
+ const r=series.values[Number(slider.value)],old=series.values[series.default_index],pcb=series.dataset==='D01';
+ put('value',th(r.threshold));slider.setAttribute('aria-valuetext',th(r.threshold));
+ put('cohort','共 '+num(series.n)+(pcb?' 张图，':' 条，')+num(r.neg)+(pcb?' 张参考板':' 条负样本'));
+ put('fp',num(r.alarm));put('fn',num(r.fn));put('far',rate(r.alarm_rate)+' / '+num(r.neg));put('fnr',rate(r.miss_rate)+' / '+num(r.pos));
+ put('recall',rate(r.recall));put('f1',fmt(r.f1));
+ const change=n=>n===0?'不变':(n>0?'增加 ':'减少 ')+num(Math.abs(n));
+ put('diff',r===old?'当前展示原实验工作点。调整阈值可比较误报和漏报。':'相对原阈值，'+(pcb?'误报板':'误报')+change(r.alarm-old.alarm)+'，'+(pcb?'漏检框':'漏报')+change(r.fn-old.fn)+'。');
+ put('detail','精确率 '+rate(r.precision)+'，'+(pcb?'命中 '+num(r.tp)+' 个真实框，另有 '+num(r.fp)+' 个误报框。':'检出 '+num(r.tp)+' / '+num(r.pos)+' 条正样本。'));
+ plot(r);
+}
+id('task').onchange=()=>refresh('dataset');id('variant').onchange=id('group').onchange=()=>refresh('variant');
+id('reset').onclick=()=>{slider.value=series.default_index;update()};id('half').onclick=()=>{slider.value=series.half_index;update()};
+slider.oninput=update;
+function point(e){
+ const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(sv.getScreenCTM().inverse());
+ slider.value=series.values.reduce((a,b,i)=>Math.abs(px(b.threshold)-pt.x)<Math.abs(px(series.values[a].threshold)-pt.x)?i:a,0);
+ update();
+}
+sv.addEventListener('pointerdown',e=>{sv.setPointerCapture(e.pointerId);point(e)});
+sv.addEventListener('pointermove',e=>{if(sv.hasPointerCapture(e.pointerId))point(e)});
+addEventListener('resize',()=>plot(series.values[Number(slider.value)]));
+refresh('dataset');
+</script></body></html>

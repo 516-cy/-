@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工业质检工作台 · 工单 02</title>
+<link rel="icon" href="/assets/mark.svg"><link rel="stylesheet" href="/assets/style.css">
+<script defer src="/assets/vendor/vue.global.prod.js"></script>
+<script defer src="/assets/vendor/echarts.min.js"></script>
+<script defer src="/assets/components.js"></script>
+<link rel="stylesheet" href="/assets/checklist.css">
+<script defer src="/assets/checklist.js"></script>
+<script defer src="/assets/app.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+ <div v-if="error" class="boot"><h2>暂时无法读取工作台</h2><p>{{error}}</p><p>请检查数据目录、模型与候选集是否已就位。使用 Git 源码时请先按 README 配置 QC_HOME。</p><button class="primary" onclick="location.reload()">重新连接</button></div>
+ <div v-else-if="!overview" class="boot"><span class="spinner"></span> 正在读取本地实验…</div>
+ <template v-else>
+ <aside class="rail">
+  <div class="brand"><img src="/assets/mark.svg" alt=""><div><b>工业质检</b><small>INSPECTION LAB</small></div></div>
+  <a href="/station/" style="display:block;background:#08796d;color:white;padding:12px;border-radius:8px;margin:12px;text-decoration:none">工单 03 · 联合检测 →</a><div class="navlabel">验证工作台</div>
+  <nav><button v-for="p in pages" :data-page="p.id" :class="{on:route===p.id}" @click="page(p.id)" :aria-current="route===p.id?'page':null"><icon :name="p.icon" :size="19"></icon><span>{{p.name}}</span></button></nav>
+  <div class="sideBottom">
+   <div class="notice" v-if="busy&&task"><b>正在运行 · {{task.done}} / {{task.requested}}</b><progress :value="task.done" :max="task.requested"></progress></div>
+   <button class="sideReview" @click="reviewStart"><div class="row"><icon name="clip" :size="17"></icon><b>黄金集核验</b><icon name="next" :size="15"></icon></div><div class="row"><small>已签核</small><small>{{overview.review.approved}} / {{overview.review.total}}</small></div><progress :max="overview.review.total" :value="overview.review.approved"></progress></button>
+   <div class="foot"><i class="dot"></i> 本机服务在线 <span>v{{overview.version}}</span></div>
+  </div>
+ </aside>
+ <div class="shell">
+  <header class="top"><div class="crumb"><span>工单 02</span><icon name="next" :size="15"></icon><b>工业产品智能质检系统</b></div>
+   <div class="row"><span class="chip neutral">{{overview.portable?'便携版 · 候选集':'本机版 · 完整测试'}}</span><span class="chip success"><i class="dot"></i> CPU 推理</span><button class="icononly" @click="showText('使用说明',help)" aria-label="帮助" title="使用说明"><icon name="info" :size="19"></icon></button></div>
+  </header>
+  <main>
+   <div class="pageTitle"><div><h1>{{info.name}}</h1><p>{{info.subtitle}}</p></div>
+    <div class="row actions">
+     <template v-if="route===1">
+      <button @click="reviewStart"><icon name="clip"></icon>核验候选集</button>
+      <button class="primary" @click="page(2)">配置检测任务 <icon name="arrow" :size="16"></icon></button>
+     </template>
+     <template v-if="route===2"><button @click="resetParams"><icon name="reload" :size="16"></icon>恢复默认参数</button><button @click="showText('模型登记信息',model)"><icon name="box" :size="16"></icon>模型详情</button></template>
+     <template v-if="route===3"><button @click="page(2)"><icon name="settings"></icon>新建任务</button><button class="primary" :disabled="!meta" @click="page(4,true);chooseTab('summary')">查看评测 <icon name="arrow" :size="16"></icon></button></template>
+     <template v-if="route===4&&meta&&meta.status!=='failed'">
+      <button @click="verify" :disabled="verifyBusy"><icon name="reload" :size="16"></icon>{{verifyBusy?'复算中…':checkResult?.ok?'复算一致':'复算指标'}}</button>
+      <a class="btn primary" :href="runFiles+'report.html'" download><icon name="download"></icon>导出报告</a>
+     </template>
+    </div>
+   </div>
+   <div class="kpis" v-if="route===1">
+    <div v-for="item in kpis" class="panel kpi"><div class="tile" :class="item[4]"><icon :name="item[0]" :size="23"></icon></div><div><span>{{item[1]}}</span><strong>{{item[2]}}</strong><small>{{item[3]}}</small></div></div>
+   </div>
+   <div class="dataTabs" role="group" aria-label="选择数据集">
+    <button v-for="d in overview.datasets" :key="d.dataset_id" :class="{on:ds===d.dataset_id}" :data-id="d.dataset_id" @click="chooseDS(d.dataset_id)" :title="NAMES[d.dataset_id]">
+     <span>{{d.dataset_id}}</span> {{d.name}}
+    </button>
+   </div>
+   <template v-if="route===1">
+    <section class="panel dataPanel">
+     <div class="phead"><div class="row tight"><h2>{{NAMES[ds]}}</h2><span class="chip blue">{{cfg.version}}</span></div>
+      <button class="link" @click="showText(ds+' 数据质量报告',qualityInfo)"><icon name="file" :size="16"></icon>查看检查报告</button>
+     </div>
+     <div class="dataGrid">
+      <div><h3>划分概况</h3>
+       <div class="sum"><strong>{{num(cfg.total)}}</strong> {{isAudio?'段音频':'张图像'}} <small>· 包含隔离及辅助样本</small></div>
+       <div class="bar"><i v-for="k in splits" :style="{flex:cfg.splits[k],background:splitColors[k]}" :title="splitName(k)+' '+cfg.splits[k]"></i></div>
+       <div class="splitList"><span v-for="k in splits" class="splitItem"><span><i :style="{background:splitColors[k]}"></i>{{splitName(k)}}</span><b>{{num(cfg.splits[k])}}</b></span></div>
+      </div>
+      <div><h3>{{ds==='D01'?'原始缺陷框分布':'测试集标签分布'}}</h3>
+       <div class="pie"><vchart mode="donut" :values="qualityLabels" :colors="palettes[ds]" :heading="ds==='D01'?'缺陷框':isAudio?'录音':'样本'"></vchart>
+       <div class="pieLabels"><div v-for="(v,k,i) in qualityLabels"><span><i :style="{background:palettes[ds][i]}"></i>{{label(k)}}</span><b>{{num(v)}}</b></div></div></div>
+      </div>
+      <div class="checks"><h3>入库检查</h3>
+       <div class="kv"><span>跨集同源组</span><b :class="cfg.cross_split_groups?'warn':'good'">{{cfg.cross_split_groups}} 组</b></div>
+       <div class="kv"><span>跨集相同文件</span><b :class="cfg.cross_split_exact?'warn':'good'">{{cfg.cross_split_exact}} 项</b></div>
+       <div class="kv"><span>原始重复文件</span><b>{{cfg.duplicate_files}} 项</b></div>
+       <div class="kv"><span>固定种子</span><b>{{cfg.seed}}</b></div>
+       <div class="row links"><a :href="'/api/datasets/'+ds+'/files/manifest.jsonl'">完整清单</a><a :href="'/api/datasets/'+ds+'/files/issues.csv'">异常清单</a><a :href="'/api/datasets/'+ds+'/files/quality.json'">质量 JSON</a></div>
+      </div>
+     </div>
+     <div class="strip"><icon name="info" :size="15"></icon>{{cfg.split_policy}}</div>
+     <div class="archiveRow" v-if="cfg.inventory"><b>全量源包</b><span>{{num(cfg.inventory.total)}} 条完成解码 · {{num(cfg.inventory.working_set)}} 条进入上方基线清单</span><a :href="'/api/datasets/'+ds+'/files/full_inventory.csv'">全量盘点 CSV</a><a :href="'/api/datasets/'+ds+'/files/full_quality.json'">源包校验</a>
+     <button v-if="ds==='D04'&&overview.baseline.extended?.D04" class="link" @click="openTask(overview.baseline.extended.D04,ds)">查看扩展实测</button></div>
+    </section>
+    <section class="panel">
+     <div class="phead"><div class="row"><h2>候选样本预览</h2><span class="chip amber">{{overview.review.published?'已发布正式版':'待人工核验'}}</span></div>
+      <div class="row">
+       <select v-model="scenario" aria-label="场景"><option value="">全部场景 · {{entries.length}}</option><option v-for="k in tags" :value="k">{{k}} {{overview.scenarios[k]?.[1]}}</option></select>
+       <div class="search"><icon name="search" :size="16"></icon><input placeholder="搜索编号、标签或工况" v-model.trim="search" aria-label="搜索候选样本"></div>
+      </div>
+     </div>
+     <div class="preview" v-if="filtered.length">
+      <button v-for="r in filtered.slice(previewStart,previewStart+6)" :class="{on:caseId===r.case_id}" @click="loadSample(r.case_id)" :title="r.case_id">
+        <img loading="lazy" :src="example(ds,r.case_id,isAudio?'mel':'thumb')" :alt="r.name"><div><span class="truncate">{{shortId(r.case_id)}}</span><small>{{r.scenario}} · {{label(r.label)}} {{r.condition||''}}</small></div>
+      </button>
+     </div>
+     <div v-else class="empty">没有找到符合条件的样本</div>
+     <div class="row pager footRow"><div class="row"><button class="sm" :disabled="!previewStart" @click="previewStart-=6"><icon name="prev" :size="14"></icon></button>
+      <small>{{filtered.length?previewStart+1:0}}–{{Math.min(filtered.length,previewStart+6)}} / {{filtered.length}}</small>
+      <button class="sm" :disabled="previewStart+6>=filtered.length" @click="previewStart+=6"><icon name="next" :size="14"></icon></button></div>
+      <div class="row" v-if="sample&&filtered.length"><span class="quiet truncate">{{sample.scenario_name}} · {{label(sample.difficulty)}}</span><button class="link" @click="showText('样本与原始标注',sample)">原始标注</button><button class="link" @click="mode='single';page(2)">检测选中样本 <icon name="arrow" :size="14"></icon></button></div>
+     </div>
+    </section>
+   </template>
+   <template v-if="route===2">
+    <div class="configGrid">
+     <section class="panel settings">
+      <div class="phead"><h2>推理配置</h2><span class="chip success" v-if="model"><i class="dot"></i> 权重已登记</span></div>
+      <div class="form">
+       <label class="field">算法与版本
+        <select v-model="variant" @change="resetParams"><option v-for="(m,v) in cfg.models" :value="v">{{label(v)}} · {{m.model_name||cfg.model}} · {{m.model_version}}</option></select>
+       </label>
+       <div class="hint" v-if="isAudio">{{ds==='D04'?'按设备 ID 留出测试。':'固定 D04 模型及阈值，观察域迁移。'}}{{variant==='baseline'?'基线在独立测试集将全部正常录音误报为异常，请结合对照查看。':variant==='pilot'?'采用三个噪声档的开发机组训练，阈值由 id_04 确定。':'对照使用分频带归一化，需同时检查误报和漏检。'}}</div>
+       <div class="hint" v-if="ds==='D03'">{{variant==='baseline'?'微调 ResNet18。铸件有镜像近邻风险，可查看补充实验。':variant==='control'?'冻结骨干参数，仅训练分类头。此对照独立登记。':'排除八方向近邻组后重训，保留相同测试集。'}}</div>
+       <div class="hint" v-if="ds==='D02'">{{variant==='control'?'对照使用正常验证图逐位置校准。':variant==='pilot'?'剔除相似开发图后重新建库，测试范围不变。':'按品类选择正常特征库。'}}倍率 1 对应验证集拟合的图像与像素阈值。</div>
+       <div class="hint" v-if="ds==='D01'&&variant==='pilot'">叠加局部灰度图复判。结构化输出保留原检测置信度和局部得分。</div>
+       <div class="hint" v-if="ds==='D01'&&variant==='control'">对照加入全部训练模板，工作阈值只使用验证板选择。</div>
+       <div class="field">输入方式<div class="segments"><button v-for="x in [['single','单样本'],['batch','批量测试'],['upload','上传文件']]" :data-mode="x[0]" :class="{on:mode===x[0]}" @click="mode=x[0]">{{x[1]}}</button></div></div>
+       <label class="field" v-if="mode!=='upload'">样本范围
+        <select v-model="source" @change="changeSource">
+         <option value="candidate">候选黄金集 · v1.0-rc1</option>
+         <option v-if="!overview.portable" value="test">独立测试集 · {{num(cfg.splits.test)}} 项</option>
+         <option value="extended" v-if="!overview.portable&&ds==='D04'&&cfg.inventory">扩展测试 · 全部 id_06（含原测试）</option>
+         <option value="formal" :disabled="!overview.review.published">正式黄金集 · {{overview.review.published?'v1.0':'核验后解锁'}}</option>
+        </select>
+       </label>
+       <label class="field" v-else-if="ds==='D02'">产品品类<select v-model="category"><option v-for="(_,k) in cfg.details.categories">{{k}}</option></select></label>
+       <template v-if="model">
+        <div class="field" v-for="(v,k) in model.limits"><div class="row between"><label :for="'param-'+k">{{label(k)}}</label><small>{{v[0]}} – {{v[1]}}</small></div>
+         <div class="range"><input type="range" :min="v[0]" :max="v[1]" step="0.001" v-model.number="params[k]" :aria-label="label(k)"><input :id="'param-'+k" type="number" :min="v[0]" :max="v[1]" step="any" v-model.number="params[k]"></div>
+        </div>
+        <button class="primary big" id="submit" :disabled="busy||(mode==='upload'?!file:(!caseId||mode==='single'&&!filtered.length))" @click="submit"><icon name="play" :size="16"></icon>{{busy?'任务运行中…':taskLabel}}</button>
+       </template>
+       <div v-else class="warning">未发现已登记的权重，请检查模型目录。</div>
+       <div v-if="task" class="job"><div class="row between"><span>{{label(task.status)}} · {{task.done}} / {{task.requested}}</span><button v-if="!busy" class="link" @click="showLog(task.task_id)">查看日志</button></div>
+        <progress :value="task.done" :max="task.requested"></progress><small>{{task.task_id}}</small><div v-if="task.error" class="warn">{{task.error}}</div></div>
+       <small v-else>每次运行独立保存模型、参数和预测结果。</small>
+      </div>
+     </section>
+     <section class="panel choosePanel">
+      <div class="phead"><h2>{{mode==='upload'?'上传本地样本':'选取测试样本'}}</h2><small>{{NAMES[ds]}}</small></div>
+      <template v-if="mode!=='upload'">
+       <div class="searchLine"><div class="search"><icon name="search" :size="16"></icon><input v-model.trim="search" placeholder="编号、类别或工况" aria-label="查找样本"></div>
+        <select v-model="scenario" aria-label="选择场景"><option value="">全部场景 · {{filtered.length}}</option><option v-for="k in tags" :value="k">{{k}} {{overview.scenarios[k]?.[1]}}</option></select></div>
+       <div class="sampleGrid" :class="{batch:mode==='batch'}">
+        <div class="col">
+         <div class="sampleScroll" :key="ds+source+scenario+search">
+          <button v-for="r in filtered" class="sampleBtn" :data-case="r.case_id" :title="r.case_id" :class="{on:caseId===r.case_id,selected:mode==='batch'&&picked.includes(r.case_id)}" @click="loadSample(r.case_id);if(mode==='batch')flipPick(r.case_id)">
+           <input v-if="mode==='batch'" type="checkbox" :checked="picked.includes(r.case_id)" tabindex="-1" aria-label="已选择"><div><b>{{shortId(r.case_id)}}</b><small>{{r.scenario}} · {{r.condition||r.scenario_name}}</small></div>
+           <span :class="['chip',bad(r.label)?'amber':'success']">{{label(r.label)}}</span>
+          </button>
+          <div class="empty" v-if="!filtered.length">没有匹配样本</div>
+         </div>
+        </div>
+        <div v-if="sample&&filtered.length" class="sampleView">
+         <strong>{{sample.scenario_name}}</strong><div class="thumb"><img :src="example(ds,sample.case_id,isAudio?'mel':'thumb')" alt="样本预览"></div>
+         <audio controls v-if="isAudio" :src="example(ds,sample.case_id,'audio')" preload="metadata"></audio>
+         <div class="kv"><span>真值</span><b>{{label(sample.ground_truth.label)}} {{sample.ground_truth.category||sample.ground_truth.condition}}</b></div>
+         <div class="kv"><span>难度</span><b>{{label(sample.difficulty)}}</b></div>
+         <p>{{sample.expected_output.judge}}</p>
+         <button class="link" @click="showText('完整样本信息',sample)">查看标注与来源 <icon name="next" :size="14"></icon></button>
+        </div>
+       </div>
+       <div class="strip" v-if="mode==='batch'"><span>{{picked.length?'将运行已勾选的 '+picked.length+' 项':'未勾选时运行此范围全部 '+entries.length+' 项，搜索只筛选列表。'}}</span><button class="link" @click="picked=filtered.map(x=>x.case_id)">选中筛选结果</button><button class="link" :disabled="!picked.length" @click="picked=[]">清空</button></div>
+      </template>
+      <div class="fileInput" v-else><label><icon name="upload" :size="35"></icon><b>{{file?.name||'点击选择本地文件'}}</b><p>{{isAudio?'WAV · 16 kHz / 16 bit PCM / 10 秒':'JPEG、PNG 或 BMP · 至多 3000 万像素'}} · 最大 16 MiB</p>
+       <input type="file" :accept="isAudio?'.wav':'.jpg,.jpeg,.png,.bmp'" @change="pickFile"></label>
+       <p>上传文件仅保存在本机。没有真实标注时，只给出推理结果和运行记录。</p></div>
+     </section>
+    </div>
+    <section class="panel"><div class="phead"><h2>最近实验</h2><div class="row"><form class="row" @submit.prevent="lookupRun"><input aria-label="实验编号" placeholder="输入完整实验编号" v-model="manualQuery"><button class="link" type="submit">查询</button></form><button class="link" @click="refresh"><icon name="reload" :size="14"></icon>刷新</button></div></div>
+     <div class="tableWrap"><table><thead><tr><th>任务编号</th><th>范围</th><th>类型</th><th>模型版本</th><th>完成 / 提交</th><th>状态</th><th>记录</th></tr></thead>
+     <tbody><tr v-for="t in history.filter(r=>r.dataset_id===ds).slice(0,6)"><td>{{t.task_id}}</td><td>{{label(t.scope)}}</td><td>{{label(t.kind)}}</td><td>{{t.model_version}}</td><td>{{t.done}} / {{t.requested}}</td><td>{{label(t.status)}}</td>
+      <td><button class="link" @click="openTask(t.task_id,ds)" v-if="['completed','partial'].includes(t.status)">查看结果</button><button class="link" v-else @click="showText('任务状态',t)">查看状态</button></td></tr></tbody></table></div>
+    </section>
+   </template>
+
+   <template v-if="route>=3">
+    <section class="panel runbar">
+     <div class="row">
+      <label class="quiet" for="runChoice">当前实验</label><select id="runChoice" :value="active" @change="loadRun($event.target.value,null,route===4)">
+       <option v-if="active&&!matchingHistory.some(x=>x.task_id===active)" :value="active">{{active}}</option>
+       <option v-for="t in matchingHistory" :value="t.task_id">{{getRunLabel(t)}}{{t.status!=='completed'?' · '+label(t.status):''}}</option>
+      </select>
+     </div>
+     <div class="row" v-if="meta"><span class="chip" :class="meta.status==='completed'?'success':'amber'">{{label(meta.status)}} {{meta.succeeded}} / {{meta.requested}}</span>
+      <button class="link" @click="loadRun(baseRun(),null,route===4)" v-if="active!==baseRun()">{{overview.portable?'候选集基线':'全量基线'}}</button>
+      <button class="link" v-if="!overview.portable&&active!==seqRun()" @click="loadRun(seqRun(),null,route===4)">候选集基线</button>
+      <button class="link" v-if="pilotRun" @click="loadRun(pilotRun,route===3?record?.case_id:null,route===4)">补充实验</button>
+      <button class="link" v-if="refRun" @click="loadRun(refRun,route===3?record?.case_id:null,route===4)">{{(meta.variant||'baseline')!=='baseline'?'看原基线':'看对照实验'}}</button>
+      <button v-if="ds==='D04'&&overview.baseline.extended?.D04&&meta.scope!=='extended'" class="link" @click="loadRun(overview.baseline.extended.D04,null,route===4)">扩展实测</button>
+      <button class="link" @click="showLog(active)"><icon name="file"  :size="15"></icon>日志</button>
+     </div>
+    </section>
+    <div v-if="loading&&!run" class="empty">正在读取实验…</div>
+    <div v-if="!loading&&!run" class="panel empty">暂无可读取的实验。<button class="link" @click="page(2)">新建推理任务</button></div>
+    <template v-if="meta">
+     <div class="warning" v-if="meta.failed">{{meta.failed}} 项失败 · {{meta.error||run.failures?.[0]?.detail}} <button class="link" @click="showText('失败明细',run.failures)">失败明细</button></div>
+     <div class="strip info" v-if="meta.scope==='upload'">现场上传没有真实标签，仅展示模型推理。此项不计算评测指标。</div>
+     <template v-if="route===3&&record">
+      <div class="resultsGrid">
+       <section class="panel resultsList">
+        <div class="phead"><h2>结果列表</h2><small>{{listed.length}} / {{rows.length}}</small></div>
+        <div class="controls">
+         <div class="search"><icon name="search" :size="16"></icon><input placeholder="查找样本或工况" v-model.trim="caseSearch" aria-label="筛选检测结果"></div>
+         <select v-if="meta.scope!=='upload'" v-model="status" aria-label="按状态筛选" @change="problemFilter=''"><option value="all">全部样本</option><option value="good">无记录问题</option><option value="bad">错误样本 · {{meta.bad_count}}</option></select>
+         <select v-if="status==='bad'" v-model="problemFilter" aria-label="按问题筛选"><option value="">全部问题</option><option v-for="(n,k) in meta.problem_counts" :value="k">{{k}} · {{n}}</option></select>
+        </div>
+        <div class="scroll resultScroll" :key="active+caseSearch+status">
+         <button v-for="r in listed" class="sampleBtn" :class="{on:record.case_id===r.case_id}" @click="selectResult(r.case_id)" :title="r.case_id" :data-case="r.case_id"><i :class="['dot',r.problems.length?'orange':r.label?'green':'gray']"></i><div><b>{{shortId(r.case_id)}}</b>
+          <small>{{r.problems.join(' · ')||(r.label?'无记录问题':'未标注')}} <span class="right">{{fmt(r.score,3)}}</span></small></div></button>
+         <div class="empty" v-if="!listed.length">没有匹配样本。右侧保留上次查看的记录。</div>
+        </div>
+        <div class="row pager"><button class="sm" @click="pageCase(-1)" :disabled="selectedRecord<=0" title="上一条 ←"><icon name="prev" :size="15"></icon></button><small>{{selectedRecord+1}} / {{listed.length}}</small><button class="sm" @click="pageCase(1)" :disabled="selectedRecord<0||selectedRecord+1>=listed.length" title="下一条 →"><icon name="next" :size="15"></icon></button></div>
+       </section>
+       <section class="panel visual">
+        <div class="phead"><h2>{{isAudio?'信号与频谱':ds==='D03'?'输入图像':'标注与推理'}}</h2><a :href="mediaURL+'original'" class="link" :download="record.original_filename||record.original_path.split('/').pop()"><icon name="download" :size="15"></icon>原文件</a></div>
+        <div class="sampleName"><b>{{record.original_filename||simple(record.case_id)}}</b><small>{{record.scenario}} · {{record.scenario_name}} {{record.ground_truth?.condition}}</small></div>
+        <evidence :row="record" :base="mediaURL" @zoom="modal='zoom'"></evidence>
+        <div class="row footRow"><button class="link" @click="showText('样本、真值与推理 JSON',record)"><icon name="code" :size="15"></icon>结构化输出</button>
+         <button v-if="record.split!=='upload'" class="link" @click="useSample">重新配置此样本 <icon name="next" :size="14"></icon></button></div>
+       </section>
+       <section class="panel outcome">
+        <div class="phead"><h2>模型判定</h2><small>{{fmt(pred.elapsed_ms,1)}} ms</small></div>
+        <div class="decision"><div><small>预测结果</small><strong :class="bad(pred.label)?'warn':'good'">{{label(pred.label)}}</strong></div><div><small>真实标签</small><strong>{{label(gt?.label)||'未标注'}}</strong></div></div>
+        <div class="resultFacts">
+         <template v-if="ds==='D01'">
+          <div class="kv"><span>置信度阈值</span><b>{{fmt(pred.threshold,3)}}</b></div>
+          <div class="kv" v-if="gt"><span>命中 / 误检 / 漏检</span><b>{{judge.tp}} / {{judge.fp}} / {{judge.fn}}</b></div>
+          <div class="miniTable">
+           <table><thead><tr><th>#</th><th>缺陷</th><th>分数</th><th>IoU</th><th>判断</th></tr></thead>
+           <tbody><tr v-for="(b,i) in visibleBoxes" :title="b.bbox.join(', ')"><td>{{i+1}}</td><td>{{label(b.class)}}</td><td>{{fmt(b.confidence,3)}}</td><td>{{fmt(judge.matches?.[i]?.iou,2)}}</td>
+           <td :class="judge.matches?.[i]?.status==='tp'?'good':'warn'">{{matchText(judge.matches?.[i]?.status)}}</td></tr>
+           <tr v-for="m in judge.miss_detail"><td>G{{m.gt_index+1}}</td><td>{{label(gt.boxes[m.gt_index].class)}}</td><td>{{fmt(m.confidence,3)}}</td><td>{{fmt(m.iou,2)}}</td><td class="warn">漏检</td></tr></tbody></table>
+           <div v-if="!visibleBoxes.length&&!judge.miss_detail?.length" class="empty">无工作阈值以上的检测框</div>
+          </div>
+          <small v-if="gt">漏检行显示最接近的同类候选框。G 表示真值序号。</small>
+         </template>
+         <template v-else>
+          <div class="kv"><span>{{ds==='D03'?'NG 概率':'异常分数'}}</span><b>{{fmt(pred.score,5)}}</b></div>
+          <div class="scoreTrack" v-if="ds!=='D02'"><div :style="{width:100*pred.score+'%'}"></div><i :style="{left:100*pred.threshold+'%'}"></i></div>
+          <div class="kv"><span>判定阈值</span><b>{{fmt(pred.threshold,5)}}</b></div>
+          <template v-if="ds==='D02'">
+           <div class="kv"><span>品类 / 缺陷</span><b>{{pred.category}} / {{gt?.defect_type||'—'}}</b></div>
+           <div class="kv"><span>预测像素 / 224²</span><b>{{num(pred.predicted_pixels)}}</b></div>
+           <div class="kv"><span>真值像素 / 224²</span><b>{{num(judge.gt_pixels)}}</b></div>
+           <div class="kv"><span>掩膜 IoU</span><b>{{fmt(judge.mask_iou)}}</b></div>
+           <div class="kv"><span>Pixel AUROC</span><b>{{fmt(judge.pixel_auroc)}}</b></div>
+           <p class="hint">异常被检出后，掩膜 IoU 低于 {{meta.parameters.localization_iou}} 时标记为定位不准。</p>
+          </template>
+          <template v-if="ds==='D03'">
+           <div class="kv"><span>预测类别置信度</span><b>{{fmt(pred.confidence,5)}}</b></div>
+           <div class="probBars"><vchart mode="bars" :values="pred.probabilities"></vchart></div><small>虚线标记 NG 概率判定阈值。分数未经概率校准。</small>
+          </template>
+          <template v-if="isAudio">
+           <div class="kv"><span>设备 / 工况</span><b>{{gt?.unit||'—'}} / {{gt?.condition||'—'}}</b></div>
+           <div class="kv"><span>采样率 / 时长</span><b>{{pred.signal.sample_rate/1000}} kHz / {{pred.signal.duration_s}} s</b></div>
+           <div class="kv"><span>有效值电平</span><b>{{fmt(pred.signal.rms_dbfs,2)}} dBFS</b></div>
+           <div class="kv"><span>帧电平 P10</span><b>{{fmt(pred.signal.frame_rms_p10_dbfs,2)}} dBFS</b></div>
+           <div class="kv"><span>窗长 / 帧移</span><b>{{pred.signal.window}} / {{pred.signal.hop}}</b></div>
+           <p class="hint">虚线表示工作阈值。电平用于比较信号强弱，不能作为噪声归因的唯一依据。</p>
+          </template>
+         </template>
+         <div class="warning" v-if="evalBad">{{judge.problems.join(' · ')}}<button class="link" @click="toBad">查看归因 <icon name="next" :size="14"></icon></button></div>
+         <div v-else class="strip info">{{gt?'当前规则未记录错误':'缺少真值，无法比对'}}</div>
+        </div>
+       </section>
+      </div>
+      <section class="panel lineage"><div><small>运行模型</small><b>{{meta.model_name}}</b></div><div><small>模型版本</small><b>{{meta.model_version}}</b></div><div><small>数据版本</small><b>{{meta.dataset_version}}</b></div>
+       <div><small>样本范围</small><b>{{label(meta.scope)}}{{meta.subset?' · 子集':''}}</b></div>
+       <button class="link" @click="page(4,true);chooseTab('trail')">完整追溯 <icon name="next" :size="14"></icon></button></section>
+     </template>
+     <template v-if="route===4&&meta.status!=='failed'">
+      <div class="subtabs"><button v-for="t in [['summary','指标总览'],['bad','错误样本库'],['trail','白盒追溯'],['compare','版本对比']]" v-show="t[0]!=='compare'||refRun" :class="{on:tab===t[0]}" :data-tab="t[0]" @click="chooseTab(t[0])">{{t[1]}}<span v-if="t[0]==='bad'">{{meta.bad_count}}</span></button>
+      <a v-if="tab==='bad'" :href="runFiles+'badcases.jsonl'">导出 Badcase</a><a v-else :href="runFiles+'predictions.csv'">下载预测 CSV</a></div>
+      <template v-if="tab==='summary'">
+       <div class="kpis scoreKpis" :class="{three:scoreKeys.length===3}">
+        <div class="panel scorecard" v-for="(key,i) in scoreKeys"><span>{{overview.titles[key]}}</span><strong>{{fmt(metrics[key])}}</strong><div class="scoreTrack"><div :style="{width:100*(metrics[key]||0)+'%',background:['#2d71e1','#159989','#7e75df','#efa544'][i]}"></div></div></div>
+       </div>
+       <div class="assessGrid">
+        <section class="panel">
+         <div class="phead"><h2>{{evalOpts?'分组指标':'分类结果'}}</h2><button class="link" @click="showText('全部评测指标',metrics)">指标 JSON</button></div>
+         <div class="tableWrap groups" v-if="evalOpts">
+          <table><thead><tr><th>{{evalOpts[0]}}</th><th v-for="k in evalOpts[2]">{{overview.titles[k]}}</th></tr></thead>
+          <tbody><tr v-for="(item,k) in evalOpts[1]"><td>{{label(k)}}</td><td v-for="key in evalOpts[2]">{{['n','n_gt','fp','fn'].includes(key)?num(item[key]):fmt(item[key])}}</td></tr></tbody></table>
+         </div>
+         <div v-else-if="metrics.n" class="confusion">
+          <div></div><b>预测 OK</b><b>预测 NG</b>
+          <b>真值 OK</b><strong class="hit">{{metrics.tn}}</strong><strong class="miss">{{metrics.fp}}</strong>
+          <b>真值 NG</b><strong class="miss">{{metrics.fn}}</strong><strong class="hit">{{metrics.tp}}</strong>
+         </div>
+         <div class="empty" v-else>无标注样本</div>
+         <div class="strip"><icon name="info" :size="15"></icon>{{metricNote}}</div>
+        </section>
+        <section class="panel">
+         <div class="phead"><h2>错误分布</h2><button class="link" @click="toBad">进入样本库 <icon name="next" :size="14"></icon></button></div>
+         <div class="errSummary">
+          <div class="errCount"><strong>{{meta.bad_count}}</strong> / {{meta.succeeded}} 项有记录问题</div>
+          <div v-for="(v,k) in meta.problem_counts" class="problemBar"><button class="link" @click="focusProblem(k)">{{k}}</button><div class="scoreTrack"><div :style="{width:100*v/meta.succeeded+'%'}"></div></div><b>{{num(v)}}</b></div>
+          <p class="hint" v-if="!meta.bad_count">{{meta.scope==='upload'?'未提供真值，不能判定误检或漏检。':'本次评测未发现规则内错误。仍需结合外部批次与对照实验验证。'}}</p>
+          <div class="miniSummary"><div v-for="k in ['tp','fp','fn','tn'].filter(k=>metrics[k]!==undefined)"><small>{{overview.titles[k]}}</small><b>{{num(metrics[k])}}</b></div></div>
+          <small>{{ds==='D01'?'同一样本可含多种错误。TP、FP、FN 按框计数。':'按样本计数，TP 和 TN 为正确判别。'}}</small>
+         </div>
+        </section>
+       </div>
+       <section class="panel summaryMeta"><div class="row between"><h2>{{meta.model_name}} <span class="chip blue">{{meta.model_version}}</span></h2><button @click="chooseTab('trail')" class="link">查看实验配置 <icon name="next" :size="15"></icon></button></div>
+       <div class="metaLine"><span>评测集 <b>{{label(meta.scope)}}{{meta.subset?' · 子集':''}}</b></span><span>样本 <b>{{num(metrics.n)}}</b></span><span>总耗时 <b>{{displayDuration}}</b></span><span>运行于 <b>{{timeText(meta.started_at)}}</b></span></div>
+       <div v-if="insight" class="warning"><icon name="alert" :size="16"></icon>{{insight}}</div>
+       <button v-if="checkResult" class="link" @click="showText('复算记录',checkResult)">查看本次复算记录</button></section>
+      </template>
+      <template v-if="tab==='bad'">
+       <div class="badGrid" v-if="meta.bad_count">
+        <section class="panel resultsList">
+         <div class="phead"><h2>错误样本</h2><small>{{narrowedErrors.length}} / {{meta.bad_count}}</small></div>
+         <div class="controls">
+          <select v-model="errorFilter" aria-label="筛选错误类型"><option value="">全部问题</option><option v-for="(v,k) in meta.problem_counts" :value="k">{{k}} · {{v}}</option></select>
+          <div class="search"><icon name="search" :size="16"></icon><input placeholder="查找样本编号" v-model.trim="caseSearch" aria-label="筛选错误编号"></div></div>
+         <div class="scroll badScroll"><button v-for="r in narrowedErrors" :data-case="r.case_id" class="sampleBtn" :class="{on:record?.case_id===r.case_id}" @click="selectResult(r.case_id)" :title="r.case_id"><div><b>{{shortId(r.case_id)}}</b><small>{{r.problems.join(' · ')}}<span class="right">{{fmt(r.score,3)}}</span></small></div></button><div v-if="!narrowedErrors.length" class="empty">无匹配样本</div></div>
+        </section>
+        <template v-if="evalBad&&narrowedErrors.length">
+         <section class="panel visual"><div class="phead"><h2>原始证据</h2><button class="link" @click="status='all';problemFilter='';caseSearch='';page(3,true)">看检测详情 <icon name="next" :size="14"></icon></button></div>
+          <div class="sampleName"><b>{{simple(record.case_id)}}</b><small>真值 {{label(gt?.label)}}　预测 {{label(pred.label)}}　分数 {{fmt(pred.score)}}</small></div>
+          <evidence :row="record" :base="mediaURL" @zoom="modal='zoom'"></evidence>
+          <div class="row footRow"><button class="link" @click="showText('错误样本原始记录',evalBad)">Badcase JSON</button><button class="link" @click="chooseTab('trail')">追溯此条记录</button></div>
+         </section>
+         <section class="panel analysis"><div class="phead"><h2>归因与复核</h2><span class="chip" :class="current.review_history?.length?'success':'amber'">{{current.review_history?.length?'已有人工意见':'待人工复核'}}</span></div>
+          <div class="explain"><div class="row"><span class="chip red" v-for="p in evalBad.problem_type">{{p}}</span></div>
+           <h3>可核查事实</h3><p v-for="fact in evalBad.facts">{{fact}}</p>
+           <h3>原因假设</h3><p>{{evalBad.root_cause}}</p>
+           <h3>还需核实</h3><p>{{evalBad.verification_needed}}</p>
+           <h3>改进与回归建议</h3><p>{{evalBad.improvement_plan}}</p><p>{{evalBad.golden_recommendation}}</p>
+           <button class="link" @click="modal='badReview'"><icon name="clip" :size="16"></icon>记录人工复核意见</button>
+          </div>
+         </section>
+        </template>
+        <section v-else class="panel empty">请调整筛选条件，选择一条错误记录。</section>
+       </div>
+       <div v-else class="panel empty"><icon name="clip" :size="32"></icon><h3>{{meta.scope==='upload'?'当前上传文件没有真值':'当前实验没有记录到错误样本'}}</h3><p v-if="refRun">可切换到同范围的对照实验，查看该模型的真实错误。</p><button class="primary" v-if="refRun" @click="loadRun(refRun,null,true)">查看另一版本</button><button v-else @click="loadRun(baseRun(),null,true)">返回基线</button></div>
+      </template>
+      <template v-if="tab==='compare'">
+       <div class="panel empty" v-if="!refRun">此实验没有同输入的已登记对照。<button @click="loadRun(baseRun())">查看基线</button></div>
+       <div class="panel empty" v-else-if="!comparison">{{compareError||'正在逐项核对两份输入、真值与预测…'}}</div>
+       <template v-else>
+        <section class="panel compareHead">
+         <div class="phead"><div class="row"><h2>同一批样本的结果变化</h2><span class="chip success"><icon name="check" :size="13"></icon>输入一致 · {{num(comparison.n)}} 项</span></div><button class="link" @click="downloadComparison">下载对照 JSON</button></div>
+         <div class="models">
+          <div v-for="k in ['first','second']"><div class="row"><span class="chip" :class="k==='first'?'blue':'violet'">{{k==='first'?'基线':'对照'}}</span><b>{{comparison[k].model_name}}</b></div><small>{{comparison[k].model_version}} · {{comparison[k].run_id}}</small></div>
+          <div class="deltaCount"><small>记录问题的样本</small><b>{{num(comparison.first.bad_count)}} → {{num(comparison.second.bad_count)}}</b></div>
+         </div>
+        </section>
+        <div class="compareGrid">
+         <section class="panel">
+          <div class="phead"><h2>评测指标</h2><small>差值 = 对照 − 基线</small></div>
+          <div class="tableWrap"><table class="diffTable"><thead><tr><th>指标</th><th>基线</th><th>对照</th><th>差值</th></tr></thead>
+           <tbody><tr v-for="f in comparison.metrics"><td>{{overview.titles[f.key]}}</td><td>{{comparisonFmt(f.key,f.first)}}</td><td>{{comparisonFmt(f.key,f.second)}}</td>
+            <td :class="direction(f)">{{f.difference>0?'+':''}}{{comparisonFmt(f.key,f.difference)}}</td></tr></tbody></table></div>
+          <div class="strip">FP 和 FN 越少越好。PCB 的 TP、FP、FN 按框统计，右侧变化按图片统计。</div>
+         </section>
+         <section class="panel">
+          <div class="phead"><h2>逐样本变化</h2><small>选择一项进入对应记录</small></div>
+          <div class="compareChips"><button v-for="(desc,key) in changeNames" :class="{active:changeFilter===key}" @click="changeFilter=key;changeSearch=''"><small>{{desc}}</small><strong>{{num(comparison.counts[key])}}</strong></button></div>
+          <div class="changeSearch"><div class="search"><icon name="search" :size="15"></icon><input placeholder="搜索样本编号" aria-label="搜索变化样本" v-model.trim="changeSearch"></div></div>
+          <div class="changeRows scroll" :key="changeFilter+changeSearch">
+           <div class="changeRow" v-for="key in changeRows"><span class="truncate" :title="key">{{shortId(key)}}</span><button class="link" @click="openPair(key,'first')">看基线</button><button class="link" @click="openPair(key,'second')">看对照</button></div>
+           <div class="empty" v-if="!changeRows.length">这一组没有匹配样本</div>
+          </div>
+          <div class="strip">「均有问题」表示两版都命中至少一条错误规则，错误类型可能不同。</div>
+         </section>
+        </div>
+       </template>
+      </template>
+      <template v-if="tab==='trail'">
+       <div class="traceGrid">
+        <section class="panel">
+         <div class="phead"><h2>单条记录</h2><button @click="page(3,true)" class="link">返回结果 <icon name="next" :size="14"></icon></button></div>
+         <div class="traceBody" v-if="record"><small>样本编号</small><b>{{record.case_id}}</b>
+          <small>原始来源</small><code>{{record.original_path}}</code>
+          <small>实际输入</small><code>{{record.input_path}}</code>
+          <small>内容 SHA-256</small><code>{{record.sha256}}</code>
+          <small>来源标注 / 预期</small><b>{{label(gt?.label)}} · {{record.expected_output?.judge||'未提供真实标签'}}</b>
+          <small>实际输出</small><b>{{label(pred.label)}} · {{fmt(pred.score,6)}}　{{judge.problems?.join('、')}}</b>
+          <div class="row links"><a :href="mediaURL+'original'" :download="record.original_filename||record.original_path.split('/').pop()">下载输入</a><button class="link" @click="showText('完整记录',record)">完整 JSON</button><button class="link" @click="showText('逐项判定',judge)">评测明细</button></div>
+         </div>
+        </section>
+        <section class="panel"><div class="phead"><h2>实验环境与参数</h2><button class="link" @click="showText('模型快照',current?.model)">模型快照</button></div>
+         <div class="traceBody"><div class="kv" v-for="(v,k) in traceFacts"><span>{{k}}</span><b>{{v}}</b></div><small>运行参数</small><pre>{{pretty(meta.parameters)}}</pre>
+          <div class="row links"><button class="link" @click="showText('运行元数据',meta)">实验元数据</button><button class="link" @click="showLog(active)">查看日志</button></div>
+         </div>
+        </section>
+        <section class="panel"><div class="phead"><h2>实验文件</h2></div><div class="downloads"><a v-for="(v,k) in exportNames" :href="runFiles+k" :download="k"><icon name="download" :size="15"></icon><span>{{v}}<small>{{k}}</small></span></a></div></section>
+       </div>
+      </template>
+     </template>
+    </template>
+   </template>
+   <footer>工业产品智能质检系统 · MVP 验证 <span>本地工作台　|　{{overview.portable?'便携样本包':'全量工程'}}　|　v{{overview.version}}</span></footer>
+  </main>
+ </div>
+
+ <div v-if="modal" class="shade" @click.self="close">
+  <div class="dialog panel" role="dialog" aria-modal="true" :class="modal">
+   <div class="phead"><h2>{{modal==='text'?modalTitle:modal==='zoom'?'查看原始证据':modal==='review'?'黄金集人工核验':modal==='deskView'?'人工复核与修改记录':'错误样本人工复核'}}</h2><button class="icononly" aria-label="关闭" @click="close"><icon name="close" :size="21"></icon></button></div>
+   <pre v-if="modal==='text'">{{modalContent}}</pre>
+   <evidence v-if="modal==='zoom'&&record" :row="record" :base="mediaURL" :large="true"></evidence>
+   <div class="form" v-if="modal==='badReview'">
+    <div><b>{{record.case_id}}</b> · {{judge.problems.join('、')}}</div>
+    <div class="prior" v-for="r in current.review_history"><b>{{r.reviewer}} · {{timeText(r.at)}}</b><p>{{r.conclusion}}</p></div>
+    <label class="field">复核人<input v-model.trim="reviewer" maxlength="80" placeholder="本人姓名或工号"></label>
+    <label class="field">复核结论<textarea rows="5" v-model.trim="badNotes" :disabled="signing" maxlength="3000" placeholder="记录可核查的事实、是否同意归因、下一步验证措施"></textarea></label>
+    <button class="primary" :disabled="signing||!reviewer||!badNotes" @click="saveConclusion()">保存复核意见</button>
+   </div>
+   <review-desk v-if="modal==='deskView'" ref="deskRef" @candidate="reviewStart"></review-desk>
+   <template v-if="modal==='review'&&review">
+    <div class="reviewHead"><div class="row"><b>{{review.version}}</b><span class="chip amber">{{review.published?'已发布 v1.0':'候选版'}}</span> 通过 {{review.approved}} / {{review.total}}　退回 {{review.rejected}}　抽检 {{review.audit_checked}} / {{review.audit_target}}</div>
+     <div class="row"><button class="link" @click="openDesk">AI 产物与案例复核</button><a href="/api/review/files/manifest.jsonl">候选清单</a><a href="/api/review/files/human_review.csv">核验表</a><a href="/api/review/archive.zip" title="含抽检历史与署名复核意见，请在内部保管">核验留档</a><a v-if="review.published" href="/api/review/files/v1.0.jsonl">正式清单</a>
+      <button v-else class="primary" :disabled="review.approved!==review.total" @click="publish">发布 v1.0</button>
+     </div></div>
+    <div class="strip"><icon name="info" :size="16"></icon><span>待核验 {{review.pending}} 条。{{review.audit_checked?'已抽检项通过率 '+(review.audit_pass_rate*100).toFixed(1)+'%（'+review.audit_approved+'/'+review.audit_checked+'）。':'请先核验分层抽检项。'}}抽检比例至少 20%，通过率至少 95%。全量通过后才可发布，退回项更正须另行建版。</span></div>
+    <div class="reviewGrid">
+     <div class="reviewSelect">
+      <select :value="reviewDS" aria-label="选择核验数据集" @change="filterReview('ds',$event)"><option value="all">全部数据集</option><option v-for="d in overview.datasets" :value="d.dataset_id">{{d.dataset_id}} · {{d.name}}</option></select>
+      <div class="row"><label><input type="checkbox" :checked="auditOnly" @change="filterReview('audit',$event)">仅抽检</label><label><input type="checkbox" :checked="pendingOnly" @change="filterReview('pending',$event)">未核验</label></div>
+      <div class="scroll reviewScroll"><button v-for="r in reviewList" class="sampleBtn" :class="{on:reviewKey===r.case_id}" @click="pickReview(r)"><div><b>{{shortId(r.case_id)}}</b><small>{{r.dataset_id}} · {{r.scenario}} · {{review.last[r.case_id]?review.last[r.case_id].decision==='approved'?'通过':'退回':'待核验'}}</small></div></button></div>
+     </div>
+     <template v-if="reviewCase">
+      <div class="reviewEvidence"><strong>{{reviewCase.case_id}}</strong>
+       <evidence :row="reviewCase" :base="inspectUrl" :large="true" :review="true"></evidence>
+       <div class="row"><a :href="inspectUrl+'original'" download>原始样本</a><a v-if="reviewCase.annotation_path" :href="inspectUrl+'annotation'" download>标注文件</a>
+       <a v-if="reviewCase.ground_truth.mask_path" :href="inspectUrl+'mask'" download>原始掩膜</a></div></div>
+      <div class="human">
+       <b>{{reviewCase.scenario}} {{reviewCase.scenario_name}} · {{label(reviewCase.ground_truth.label)}}</b>
+       <p>{{reviewCase.expected_output.judge}}</p>
+       <details><summary>查看真值与来源</summary><pre>{{pretty({path:reviewCase.original_path,gt:reviewCase.ground_truth,expected:reviewCase.expected_output})}}</pre></details>
+       <div v-if="review.last[reviewKey]" class="prior"><small>{{review.last[reviewKey].reviewer}} · {{timeText(review.last[reviewKey].reviewed_at)}}</small><p>{{review.last[reviewKey].notes}}</p></div>
+       <template v-if="!review.published">
+        <label class="field">核验人<input maxlength="80" v-model.trim="reviewer" placeholder="本人姓名或工号"></label>
+        <label class="field">核验依据<textarea v-model.trim="notes" :disabled="signing" rows="3" maxlength="1500" placeholder="填写标注、类别、位置或工况核对结果"></textarea></label>
+        <label class="confirm"><input type="checkbox" v-model="confirmed" :disabled="signing"> 我本人已核对原始样本和标签</label>
+        <div class="row"><button :disabled="signing||!reviewer||!notes||!confirmed" @click="saveReview('rejected')">退回</button><button class="primary" :disabled="signing||!reviewer||!notes||!confirmed" @click="saveReview('approved')">核验通过</button></div>
+       </template>
+      </div>
+     </template>
+     <div v-else-if="!reviewList.length" class="empty"><div>
+      <p>{{review.pending?(auditOnly&&review.audit_checked===review.audit_target?'已完成抽检，仍有 '+review.pending+' 条待核验。':'当前筛选没有待办项。'):review.rejected?'已逐条核验，还有 '+review.rejected+' 条退回。':'已完成全量核验。'}}</p>
+      <button @click="nextQueue">{{review.pending?'继续全部待核验项':'查看全部记录'}}</button></div></div>
+     <div v-else class="empty">正在读取核验样本。如未显示，请在清单中重新选择。</div>
+    </div>
+   </template>
+  </div>
+ </div>
+ </template>
+ <div class="toasts" aria-live="polite"><div v-for="t in toasts" :class="t.type" :key="t.id"><icon :name="t.type==='error'?'alert':'check'" :size="17"></icon>{{t.message}}</div></div>
+</div>
+<noscript>工作台需要启用浏览器 JavaScript。</noscript>
+</body></html>
+

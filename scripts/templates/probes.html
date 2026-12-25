@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>误报复查 · TC09 与 TC14</title>
+<style>
+:root{--ink:#132d3b;--muted:#526574;--teal:#006d62;--accent:#66e0c5;--line:#d6e0e1;--paper:#f2f6f6;--amber:#9b4800}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.7 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--teal);text-underline-offset:4px}header{background:#0b2634;color:white;padding:34px 0 28px}main,.wrap{width:min(1130px,92%);margin:auto}h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3.1vw,38px);line-height:1.4;margin:9px 0 8px}h2{font-size:clamp(21px,2.5vw,27px);line-height:1.4;letter-spacing:.01em}h3{font-size:18px;margin:24px 0 6px}header p{color:#ccdde3;max-width:850px}header strong{letter-spacing:.11em;color:var(--accent);font-size:13px}nav,.controls,.group,footer,.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{margin-top:16px}nav a{color:white;text-decoration:none;border-bottom:1px solid #57b4a3;margin-right:16px}a:hover,button:hover{text-decoration:underline}main{padding-bottom:45px}section{background:white;border:1px solid var(--line);border-radius:12px;margin-top:22px;padding:clamp(15px,2.5vw,30px);scroll-margin-top:10px}.title{color:var(--teal);font-weight:650;margin-bottom:6px;font-size:13px;letter-spacing:.08em}.hint,figcaption,.notes{font-size:14px;color:var(--muted);margin:7px 0}button,select{font:inherit;font-size:14px;color:var(--ink);border:1px solid #c4d2d6;border-radius:7px;background:#fff;padding:7px 12px;cursor:pointer}button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}.controls{margin:18px 0}.group{gap:6px}.boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}figure{margin:0;min-width:0}.canvas{background:#10222b;border-radius:6px;overflow:hidden;position:relative;line-height:1}.canvas svg{width:100%;height:auto;display:block}figcaption{display:flex;justify-content:space-between;align-items:center;gap:5px}figcaption b{color:var(--ink);font-size:15px}input{accent-color:var(--teal)}.boxnote{background:#e7f6f1;color:#154f48;padding:13px 16px;border-radius:6px;margin:14px 0;overflow-wrap:anywhere}#boxResult{min-height:74px}.quiet{color:var(--muted);font-size:13px}.data{max-width:100%;overflow:auto;margin-top:11px}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}td,th{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);font-weight:400}th{background:#eaf0f2;color:#3f5362;font-weight:600}th:first-child,td:first-child{text-align:left}tbody tr.active{background:#dff3ec}#detections tr{cursor:pointer}#detections tr:hover{background:#f2f8f6}table button{padding:4px 10px;font-size:13px}.mark{padding:4px 8px;background:#fff0df;color:var(--amber);border-radius:4px;font-weight:600}.good{font-weight:600;color:var(--teal)}.links{margin:18px 0 0;gap:19px;font-size:14px}.key{display:inline-block;border:2px solid;vertical-align:-1px;margin:0 5px 0 10px;width:13px;height:13px}.g{border-color:#00987c}.o{border-color:#e05c19}.a{border-color:#377ad2}.dark{color:var(--ink)}.metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:18px 0}.metrics b{font-size:24px;display:block;line-height:1.4}.metrics div{padding:15px;background:var(--paper);border-radius:7px;font-size:14px;color:var(--muted)}.metrics b{color:var(--ink)}
+.meter{display:inline-block;height:9px;border-radius:2px;margin-right:12px;width:clamp(64px,16vw,155px);background:#e1e9ed;position:relative;text-align:left}.meter i{display:block;height:100%;background:var(--teal);border-radius:2px}.meter:after{content:'';position:absolute;top:-3px;bottom:-3px;left:50%;width:1px;background:#233e49}footer{margin-top:22px;color:var(--muted);font-size:13px}.mono{font-family:Consolas,monospace;word-break:break-all}select{max-width:100%}.number{font-size:12px;font-weight:600;margin-right:13px;letter-spacing:.09em}.note{padding-top:15px}.shade{padding:2px 5px;background:#dff3ec;color:var(--teal);border-radius:3px}.label{margin-right:6px}label{font-size:14px}
+@media(max-width:690px){.boards{grid-template-columns:1fr;gap:12px}.metrics{grid-template-columns:1fr}.metrics div{display:flex;align-items:center;gap:12px;padding:9px 13px}.metrics b{font-size:20px}header{padding:23px 0}.controls{gap:9px}.group button{padding:6px 9px}.links{gap:12px}.canvas{max-width:450px;margin:auto}.key:first-child{margin-left:0}td,th{padding:8px}nav a{margin-right:4px}.data{margin-top:6px}}
+@media print{body{font-size:11px;background:white}.wrap,main{width:100%}section{padding:10px;break-before:page}header{color:black;background:none}header p,header strong{color:black}.controls,.links,nav{display:none}table{font-size:10px}.data{overflow:visible}.boards{grid-template-columns:1fr 1fr}.meter{width:70px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><strong>工单 02　 /　 原始误报复查</strong>
+<h1>哪些误报在相同位置或不同声道上重现？</h1>
+<p>用同一图对和同步录音检验两条线索。这里保留原标签、原阈值和原验收结论。切换模型或声道只改变当前视图。</p>
+<nav><a href="#board">TC09　参考板</a><a href="#sound">TC14　正常泵声</a><a href="../operating/index.html">阈值对照</a><a href="../../../badcases/index.html">12 个错误案例</a></nav>
+</div></header>
+<main>
+<section id="board">
+<div class="title">01　 /　 D01　DeepPCB</div>
+<h2>参考板的误报，在检测图上也会出现吗？</h2>
+<p class="hint">固定图对 12000001。左图为正常参考板，右图有 9 个标注缺陷。两图分别独立推理。选择下方误报框，可在两张原图的相同坐标查看细节。</p>
+<div class="controls"><div class="group" id="boardModel"></div><label><input type="checkbox" id="zoom"> 放大选区</label><label><input type="checkbox" id="truth" checked> 标注</label><label><input type="checkbox" id="other" checked> 其余预测</label></div>
+<div class="boards">
+<figure><div class="canvas" id="ref"></div><figcaption><b>正常参考板</b><a href="../../../badcases/02-D01/original.jpg" target="_blank">完整原图</a></figcaption></figure>
+<figure><div class="canvas" id="test"></div><figcaption><b>对应检测图</b><a href="../../../badcases/01-D01/original.jpg" target="_blank">完整原图</a></figcaption></figure>
+</div>
+<div class="hint"><span class="key o"></span>所选误报位置　<span class="key g"></span>检测图真值　<span class="key a"></span>模型预测　虚线表示参考板投影范围</div>
+<div id="boxResult" class="boxnote" aria-live="polite"></div>
+<div class="data"><table><thead><tr><th>框号</th><th>预测类别</th><th>置信度</th><th>同类最高 IoU</th><th>对应预测</th><th>与标注最高 IoU</th><th>灰度差均值</th></tr></thead><tbody id="detections"></tbody></table></div>
+<h3>回看全部 332 个测试图对</h3>
+<div class="metrics" id="boardMetrics"></div>
+<div class="data"><table><thead><tr><th>板组</th><th>图对数</th><th>误报板</th><th>误报框</th><th>同位同类复现</th><th>对应预测也有误</th><th>与任一标注重叠</th></tr></thead><tbody id="groups"></tbody></table></div>
+<p class="notes">逐个参考板误报框查找检测图上与其同类、交并比最高的可见预测框。IoU ≥ 0.50 视为同位置复现，可多对一。对应预测的对错按检测图自身的真值判定。标注重叠也取 IoU ≥ 0.50，不限类别。</p>
+<p class="notes">灰度差是在原图框内逐像素做差取绝对值后求平均，范围 0 至 255。未做配准，光照和位置变化也可能带来差异。复现只能提示应检查背景、纹理或标注，不能据此改动参考板标签。</p>
+<div class="links"><a href="reference_fp.csv">全部参考板误报</a><a href="inspection_gt.csv">2,095 个标注框</a><a href="board_pairs.csv">图对与摘要</a><a id="boardRun" target="_blank">原实验报告</a></div>
+</section>
+<section id="sound">
+<div class="title">02　 /　 D04　MIMII Pump</div>
+<h2>同一条正常录音，换声道会改变判定吗？</h2>
+<p class="hint">同一段 10 秒声音有 8 个同步声道。首声道为原实验输入。逐声道提取 Log-Mel 并调用各版 CNN，用固定阈值判断。异常分数达到阈值即报警。</p>
+<div class="controls"><div class="group" id="soundModel"></div><div class="group" id="mode"></div></div>
+<h3>固定正常与异常样本</h3>
+<p class="hint">两条录音均来自 id_06 的 +6 dB 档，正常和异常目录内编号均为 00000000。末列取八路异常分数的中位数。</p>
+<div class="data"><table><thead id="soundHead"></thead><tbody id="soundSamples"></tbody></table></div>
+<div class="boxnote" id="micResult" aria-live="polite"></div>
+<h3>按样本范围、信噪比和声道比较</h3>
+<div class="controls">
+<label>样本范围　<select id="scope"><option value="extended">全量留出机组 · 3,414 段</option><option value="test">原均衡测试 · 576 段</option></select></label>
+<label>混音档　<select id="condition"><option value="all">三档合计</option><option value="6 dB">+6 dB</option><option>0 dB</option><option>-6 dB</option></select></label>
+</div>
+<div class="data"><table><thead><tr><th>输入</th><th>AUROC　｜　中线 0.5</th><th>AUPRC</th><th>误报</th><th>漏报</th><th>召回率</th><th>与首声道判定不同</th></tr></thead><tbody id="channels"></tbody></table></div>
+<p class="notes" id="range"></p><p class="notes">三档混音之间存在同编号录音。8 个同步声道和中位数均不增加独立设备数。0.50 是事后敏感性检查，未据此重新选择测试声道、模型或阈值。</p>
+<div class="links"><a href="channels.csv">分组统计</a><a href="channel_scores.jsonl">每段 8 个原始分数</a><a href="tc14_tc15.json">固定输入</a><a id="soundRun" target="_blank">原扩展实验</a></div>
+</section>
+<footer><a href="evidence.json">版本与文件校验</a><a href="summary.json">汇总数据</a><span id="verify"></span></footer>
+</main>
+<script id="evidence" type="application/json">@@DATA@@</script>
+<script>
+'use strict'
+const elem=id=>document.getElementById(id)
+const data=JSON.parse(elem('evidence').textContent), S=data.probes
+const versions=['baseline','control','pilot']
+const fmt=(v,p=4)=>v==null?'—':Number(v).toFixed(p)
+const number=v=>v.toLocaleString('en-US')
+let board='baseline',audio='baseline',mode='original',idx=0
+function options(id,names,values,initial,onChange){
+  const target=elem(id)
+  names.forEach((label,i)=>{
+    const btn=document.createElement('button')
+    btn.type='button';btn.textContent=label
+    btn.setAttribute('aria-pressed',String(initial===values[i]))
+    btn.onclick=()=>{for (const n of target.children)n.setAttribute('aria-pressed',String(n===btn));onChange(values[i])}
+    target.append(btn)
+  })
+}
+function report(id,ds,v){elem(id).href='../../../experiments/runs/'+data.source[ds][v].run_id+'/report.html'}
+function canvas(target,src,boxes,gt,chosen,ref){
+  const area=chosen.bbox
+  const focus=elem('zoom').checked
+  const x=Math.max(0,Math.min(470,(area[0]+area[2])/2-85))
+  const y=Math.max(0,Math.min(470,(area[1]+area[3])/2-85))
+  const view=focus?[x,y,170,170]:[0,0,640,640]
+  const rect=(r,color,width,dash='')=>{
+    const a=r.bbox
+    return '<rect x="'+a[0]+'" y="'+a[1]+'" width="'+(a[2]-a[0])+'" height="'+(a[3]-a[1])+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" vector-effect="non-scaling-stroke" stroke-dasharray="'+dash+'"><title>'+r.class+(r.confidence?'　'+fmt(r.confidence):'')+'</title></rect>'
+  }
+  const other=elem('other').checked?boxes.map(b=>rect(b,'#448cf7',1.8)).join(''):''
+  const truth=elem('truth').checked?gt.map(b=>rect(b,'#00d796',2.1)).join(''):''
+  elem(target).innerHTML='<svg role="img" aria-label="'+(ref?'参考图的可见预测框':'检测图的预测框与标注')+'" viewBox="'+view.join(' ')+'" xmlns="http://www.w3.org/2000/svg"><image href="../../../badcases/'+src+'/original.jpg" x="0" y="0" width="640" height="640"/>'+truth+other+rect(chosen,'#ff671c',3.5,ref?'':'7 4')+'</svg>'
+}
+function repaint(){
+  const b=data.pair[board],r=b.rows[idx]
+  canvas('ref','02-D01',b.reference,[],b.reference[idx],true)
+  canvas('test','01-D01',b.inspection,b.truth,b.reference[idx],false)
+  const status={tp:'命中',duplicate:'重复',background:'背景误报',misaligned:'位置偏差',confusion:'类别混淆'}
+  const result=r.repeated?'检测图上有同类预测，重叠度为 '+fmt(r.same_class_iou)+'，该预测在检测图上判为'+status[r.other_assessment]+'。':'检测图上没有达到同位条件的同类预测。'
+  elem('boxResult').textContent='框 '+(idx+1)+'　'+r.label+'，置信度 '+fmt(r.confidence)+'，当前阈值 '+fmt(b.threshold,2)+'。'+result+'本版参考板共误报 '+b.rows.length+' 个框，其中 '+b.rows.filter(t=>t.repeated).length+' 个在检测图上同位复现。'
+  elem('detections').innerHTML=b.rows.map((x,i)=>'<tr class="'+(i===idx?'active':'')+'"><td><button aria-pressed="'+(i===idx)+'" aria-label="查看框 '+(i+1)+'">'+(i+1)+'</button></td><td>'+x.label+'</td><td>'+fmt(x.confidence)+'</td><td>'+fmt(x.same_class_iou)+'</td><td>'+(status[x.other_assessment]||'未复现')+'</td><td>'+fmt(x.nearest_truth_iou)+'</td><td>'+fmt(x.gray_mae,2)+'</td></tr>').join('')
+  for(const [i,row] of [...elem('detections').rows].entries())row.onclick=e=>{idx=i;repaint();if(e.detail===0)elem('detections').rows[i].querySelector('button').focus({preventScroll:true})}
+  const stats=S.pcb.filter(x=>x.variant===board),a=stats[0]
+  elem('boardMetrics').innerHTML=[[a.references_with_fp+' / '+a.pairs,'有误报的正常参考板'],[a.repeated+' / '+a.fp_boxes,'同位置、同类复现的误报框'],[a.repeated_not_tp+' / '+a.repeated,'复现后仍未命中检测图标注']].map(m=>'<div><b>'+m[0]+'</b>'+m[1]+'</div>').join('')
+  elem('groups').innerHTML=stats.map(x=>'<tr class="'+(x.group==='all'?'active':'')+'">'+[x.group==='all'?'合计':x.group,x.pairs,x.references_with_fp,x.fp_boxes,x.repeated,x.repeated_not_tp,x.over_annotation].map(z=>'<td>'+z+'</td>').join('')+'</tr>').join('')
+  report('boardRun','D01',board)
+}
+function listen(){
+  const examples=S.examples.filter(x=>x.variant===audio)
+  const normal=examples.find(x=>x.label==='normal'),bad=examples.find(x=>x.label==='abnormal')
+  const cut=mode==='original'?normal.threshold:.5
+  elem('soundHead').innerHTML='<tr><th>样本</th>'+Array.from({length:8},(_,i)=>'<th>CH '+i+'</th>').join('')+'<th>中位数</th></tr>'
+  elem('soundSamples').innerHTML=[normal,bad].map((x,i)=>{
+    const temp=x.scores.slice().sort((a,b)=>a-b)
+    return '<tr><td>'+(i===0?'TC14　正常':'TC15　异常')+'</td>'+x.scores.concat((temp[3]+temp[4])/2).map(s=>'<td><span class="'+((s>=cut)===(i===1)?'good':'mark')+'" title="'+s+'">'+fmt(s,5)+'</span></td>').join('')+'</tr>'
+  }).join('')
+  elem('micResult').textContent='当前阈值 '+fmt(cut,6)+'。正常录音有 '+normal.scores.filter(x=>x>=cut).length+' / 8 路误报，异常录音有 '+bad.scores.filter(x=>x<cut).length+' / 8 路漏报。橙色标出误判，计算使用未四舍五入的分数。'
+  const group=S.channels.filter(r=>r.variant===audio&&r.scope===elem('scope').value&&r.condition===elem('condition').value&&r.mode===mode)
+  elem('channels').innerHTML=group.map((r,i)=>'<tr class="'+(i===0?'active':'')+'"><td>'+(i===8?'中位数':'CH '+i)+'</td><td><span class="meter"><i style="width:'+100*r.auroc+'%"></i></span>'+fmt(r.auroc)+'</td><td>'+fmt(r.auprc)+'</td><td>'+r.fp+'</td><td>'+r.fn+'</td><td>'+fmt(r.recall)+'</td><td>'+r.different_from_first+'</td></tr>').join('')
+  const a=group[0],v=group.slice(0,8).map(r=>r.auroc)
+  elem('range').textContent='本组有 '+number(a.n)+' 段录音，其中正常 '+number(a.fp+a.tn)+' 段，异常 '+number(a.tp+a.fn)+' 段。八个声道的 AUROC 范围为 '+fmt(Math.min(...v))+' 至 '+fmt(Math.max(...v))+'。'
+  report('soundRun','D04',audio)
+}
+options('boardModel',['主基线','全模板对照','局部复判'],versions,board,v=>{board=v;idx=0;repaint()})
+options('soundModel',['主基线','归一化对照','多噪声训练'],versions,audio,v=>{audio=v;listen()})
+options('mode',['原始阈值','固定 0.50'],['original','0.50'],mode,v=>{mode=v;listen()})
+for(const id of ['truth','other','zoom'])elem(id).onchange=repaint
+for(const id of ['scope','condition'])elem(id).onchange=listen
+elem('verify').textContent='独立推理 '+number(S.forward_passes)+' 次。与已登记的 '+number(S.replayed_first)+' 个首声道分数比较，最大绝对偏差为 '+S.max_original_diff+'。'
+repaint();listen()
+</script>
+</body></html>

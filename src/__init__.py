@@ -1,0 +1,1 @@
+"""Industrial quality control workbench."""

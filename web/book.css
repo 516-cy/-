@@ -1,0 +1,32 @@
+
+:root{--ink:#132a42;--muted:#4c6479;--accent:#1858b6;--line:#d9e3ec;--blue:#eef5fe}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f9;color:var(--ink);font:15px/1.72 "Microsoft YaHei",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.bar,footer{display:flex;align-items:center;justify-content:space-between;background:#102942;color:#f4f8ff;padding:16px max(5vw,(100% - 1090px)/2);font-size:16px}
+.bar i{display:inline-block;width:13px;height:13px;margin-right:12px;border:3px solid #38d5c6;transform:rotate(45deg)}
+.bar a{color:white;font-weight:700}.bar span,.bar b{font-size:13px;color:#b8ceea}
+footer{font-size:12px;color:#bdcede;display:block;text-align:center}
+main{max-width:1130px;margin:0 auto;padding:34px 24px 60px}h1{font-size:clamp(25px,3vw,35px);line-height:1.37;letter-spacing:-.02em;margin:14px 0 6px}
+h2{font-size:22px;margin:38px 0 15px;padding-left:14px;border-left:4px solid #1174c8;line-height:1.25}
+h3{font-size:17px;margin:18px 0 10px}.card h3{margin-top:0}p{margin:12px 0;color:var(--muted)}
+a{text-decoration:none;color:var(--accent)}a:hover{text-decoration:underline}
+.hero{background:#102e4c;color:white;padding:36px 40px;border-radius:13px}.hero>div:first-child{color:#61dccb;font:bold 13px Arial;letter-spacing:1.8px}.hero p{color:#d3e5f6}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);max-width:750px;margin-top:28px;border-top:1px solid #365675;padding-top:13px}
+.stats div{font-size:14px;color:#cfdef0}.stats b{display:block;color:#61dccb;font:600 31px/1.4 Arial}
+.grid,.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.two{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0}
+.sample,.card,.paths,figure{background:#fff;border:1px solid var(--line);border-radius:10px;margin:0;padding:22px;min-width:0}
+.sample{display:flex;flex-direction:column;gap:10px;justify-content:space-between}.sample b,.sample span,.ident,.breadcrumb{font-size:13px}
+.sample b{color:#21708a}.sample span{color:#657989}.sample strong{color:var(--ink);font-size:17px}
+.sample:hover{border-color:var(--accent);text-decoration:none;box-shadow:0 5px 10px #18377312}.sample:hover strong{color:var(--accent)}
+.lead{max-width:900px;font-size:17px;color:#324e68;margin-top:22px}.ident,code{overflow-wrap:anywhere;font-family:Consolas,monospace}.ident{margin:0 0 16px;color:var(--muted)}
+.tags,.links{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.tags *{background:#e8eff6;padding:3px 11px;color:#50657d;border-radius:5px;font-size:13px}
+.tags b{color:#9b3e11;background:#ffe9d6}.links{margin:17px 0}.links a{font-size:14px;font-weight:600;padding:7px 13px;border-radius:6px;color:var(--accent);border:1px solid #bcd0e7;background:white}
+.links a:hover{background:#eef6ff;text-decoration:none}figure{padding:12px}figcaption{text-align:center;margin-top:8px;color:#38546e;font-size:14px}
+figure svg,figure img{display:block;width:100%;object-fit:contain;max-height:510px}.wave{background:#f0f7ff;height:auto;margin:14px 0 4px}
+.sound{margin:16px 0;padding:16px 25px}.sound img{width:100%;max-height:none}.sound small{display:block;text-align:center;color:#4a6880;font-size:12px}
+.sound audio{vertical-align:middle;height:37px;margin:12px 17px 0 0;width:min(70%,570px)}.sound a{font-size:14px}
+.table{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}th,td{text-align:left;padding:11px 15px}th{background:#e1ecf8;color:#2a4a68;font-size:13px}tr+tr td{border-top:1px solid #e4ecf3}td:last-child{white-space:normal}tbody tr:hover{background:#f2f7fc}
+.amber{background:#fff9f1;border-color:#f3dfc1}.paths{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;font-size:13px}
+.prob{display:grid;align-items:center;grid-template-columns:32px 1fr 56px;gap:12px;margin:20px 0}.prob div{height:10px;background:#e4ecf4;border-radius:4px}.prob i{display:block;background:#0f9e90;height:100%;border-radius:4px}.prob+.prob i{background:#df8242}
+@media(max-width:800px){.grid,.two{grid-template-columns:1fr}.hero{padding:25px}main{padding:23px 14px 40px}.stats b{font-size:22px}.stats div{font-size:12px}.card{padding:15px}.sound{padding:12px}.sound small{font-size:11px}.sound audio{width:100%}.paths{grid-template-columns:1fr}}
+@media print{body{background:white;font-size:12px}main{padding:0}.bar,footer,.links,audio{display:none}.sample,.card,figure,.table{break-inside:avoid}th,td{padding:4px;font-size:11px}h2,h3{break-after:avoid}*{-webkit-print-color-adjust:exact}}

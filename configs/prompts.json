@@ -1,0 +1,1 @@
+{"version":"1.0","clip":["a photo of an intact smooth metal pump impeller","a photo of a damaged metal casting with rough surface defects"],"queries":{"V":"铸件外观分类","A":"水泵音频异常","C":"模态冲突","M":"直径尺寸超差","R":"质量诊断证据不足"},"nodes":["visual","measurement","audio","fusion","vlm","retrieval","report"]}

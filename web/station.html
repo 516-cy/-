@@ -1,0 +1,87 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>泵组联合检测 · 工业质检</title>
+<script src="/assets/vendor/vue.global.prod.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#1c3445;font:14px/1.6 "Microsoft YaHei",sans-serif}header{background:#122d3d;color:white;padding:18px 5%;display:flex;align-items:center;gap:20px}header b{font-size:19px}a{color:#00776a;text-decoration:none}header a{color:#c6ebe8;margin-left:auto}main{max-width:1360px;margin:auto;padding:22px 4%}h1,h2,p{margin:0 0 12px}h1{font-size:25px}h2{font-size:16px}small,label{display:block;color:#5b7384}section{background:white;border:1px solid #dae3ea;border-radius:13px;padding:19px;min-width:0}input,select,button,textarea{border:1px solid #cdd9df;border-radius:7px;padding:9px;font:inherit;background:white;color:inherit;max-width:100%}input,select,textarea{width:100%;margin:4px 0 10px}button{cursor:pointer}button:hover{border-color:#008778}button.on,.go{background:#00776a;color:white;border-color:#00776a}button:disabled{opacity:.55}nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}nav{margin-bottom:16px}.row>*{flex:1;min-width:0}.cols{display:grid;grid-template-columns:minmax(320px,1fr) minmax(0,1.75fr);gap:18px;align-items:start}article{padding:14px;background:#f3f7f9;border-radius:9px;margin-bottom:12px;overflow-wrap:anywhere}strong{display:block;font-size:21px;color:#09776f}img{width:100%;height:164px;object-fit:contain;background:#172d3b;border-radius:8px}audio{width:100%;height:40px}.warn{color:#8d5107;background:#fff3da;padding:10px 14px;border-radius:8px;margin-bottom:14px}.go{width:100%;padding:11px;font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}summary{cursor:pointer;padding:8px 0}canvas{width:100%;height:108px}details{border-top:1px solid #dae4e9;margin-top:10px}table{width:100%;text-align:left}td{padding:8px;border-top:1px solid #ddd} [v-cloak]{display:none}@media(max-width:810px){.cols{grid-template-columns:1fr}.row{flex-wrap:wrap}header{gap:8px}header b{font-size:15px}}
+</style>
+<header><b>工业质检　/　泵组联合检测</b><span>03.2</span><a href="/">单模态工作台 ↗</a><a href="/openapi.json" style="margin:0">接口</a></header>
+<main id="app" v-cloak>
+<nav><button v-for="(t,i) in tabs" :class="{on:i==tab}" @click="tab=i;err='';vis=null;plots={};if(i==2)history()">{{t}}</button></nav>
+<p class=warn v-if="err">{{err}}</p>
+<div v-if="tab===0" class=cols>
+<section><h2>01　检测任务</h2><div class=row><label>产品编号<input v-model="t.product_id"></label><label>批次<input v-model="t.batch_id"></label></div>
+<label>模拟配对 · 40 组留出样本<select @change="pick($event.target.value)" :value="pair"><option v-for="(p,i) in pairs" :value="i">{{p.inspection_id}}</option></select></label>
+<img v-if="t.visual" :src="'/api/cases/D03/'+t.visual+'/media/thumb'"><small>{{t.visual}}</small>
+<audio v-if="t.audio" controls :src="'/api/cases/D04/'+t.audio+'/media/audio'"></audio><small>{{t.audio}}</small>
+<label>尺寸来源<select v-model="mode"><option>模拟圆周</option><option>标定实测</option><option>缺失</option></select></label>
+<label v-if="mode=='模拟圆周'">模拟直径 mm · 教学公差 20 ± 0.10<input type=number step=.01 v-model.number="diam"></label>
+<p v-if="mode=='标定实测'">{{mid||'请先进入相机与量测完成实测'}}</p>
+<button class=go @click="run" :disabled="busy">{{busy?'正在检测…':'运行联合检测 →'}}</button></section>
+<section><h2>02　质量判定与证据</h2><div class=warn>公开图像与录音为模拟关联。当前未接入企业签发标准，所有报告均需人工复核。</div>
+<template v-if="!r"><article><strong>等待检测</strong>选择左侧样本，运行后可查看模型分数、图文核对结果及检索依据。</article><p>判定顺序</p><article>外观检测 → 尺寸检查 → 声音识别 → 模态冲突检查 → 图文比对 → 证据检索 → 生成报告</article></template>
+<template v-else>
+<small>{{r.product_info.product_id}} / {{r.timestamp}} / {{r.inspection_id}}</small>
+<div class=row><article>铸件外观<strong>{{r.visual_findings.label}}</strong>NG 分数 {{fmt(r.visual_findings.score)}}</article><article>直径 mm<strong>{{r.measurement_findings?fmt(r.measurement_findings.diameter_mm):'缺失'}}</strong>{{r.measurement_findings?.label||'待测'}}</article><article>泵声异常分数<strong>{{fmt(r.audio_findings?.score)}}</strong>置信度 {{fmt(r.audio_findings?.confidence)}}</article></div>
+<article><strong>{{r.quality_level}} · 待人工复核</strong>{{r.inspection_summary}}<br>特征模型 {{r.fusion_result.feature?.label||'未计算'}} · 加权风险 {{fmt(r.fusion_result.weighted_risk)}}<br>{{r.vlm.description}}<br><b>{{r.handling_suggestion}}</b></article>
+<details><summary>分类关注区域 · 不代表像素缺陷</summary><div style="width:180px;display:grid;grid-template-columns:repeat(5,1fr)"><span v-for="(v,i) in r.visual_findings.cam?.flat()" :style="{background:'rgba(223,93,13,'+v+')',height:'32px'}"></span></div>NG 类响应峰值位于 {{r.visual_findings.focus}}</details><p v-for="x in r.possible_causes">{{x}}</p>
+<details><summary>知识库引用 · {{r.evidence_sources.length}} 项</summary><article v-for="x in r.evidence_sources">[{{x.id}}] {{x.source}}<br>{{x.text}}</article></details>
+<details><summary>原始 JSON 与版本</summary><pre>{{r}}</pre></details>
+<details><summary>登记复核意见 · 已有 {{r.reviews.length}} 条</summary><p v-for="v in r.reviews">{{v.time}} · {{v.reviewer}} · {{v.action}} · {{v.opinion}}</p><div class=row><input placeholder="复核人" v-model="rev.reviewer"><select v-model="rev.action"><option>复测</option><option>隔离</option><option>提交质量工程师</option></select></div><textarea placeholder="复核依据" v-model="rev.opinion"></textarea><button @click="review">保存意见</button></details>
+<p></p><div class=row><a :href="'report/'+r.inspection_id+'?fmt=html'">下载 HTML 报告 ↓</a><a :href="'report/'+r.inspection_id" download>导出 JSON ↓</a><button v-if="r.audio_findings" @click="features">查看泵声特征</button></div>
+<div v-for="(v,k) in plots"><small>{{k}}</small><canvas :id="k"></canvas></div></template></section></div>
+<div class=cols v-if="tab===1"><section><h2>相机标定</h2><p>上传同分辨率、不同姿态的 6–30 张棋盘照片。最后一张在测量平面，总计不超过 16 MB。</p>
+<form @submit.prevent="calibrate"><input type=file name=files multiple required><label>内角点列 / 行 / 格距 mm</label><div class=row><input name=cols type=number value=9><input name=rows type=number value=6><input name=pitch type=number step=any value=10></div><button class=go>求解内参与畸变</button></form><pre>{{cal}}</pre></section>
+<section><h2>单个亮圆件 · 暗背景</h2><form @submit.prevent="measure"><input type=file name=file required><label>名义直径 / 双边对称公差 / 量具真值 mm</label><div class=row><input required name=nominal type=number step=any placeholder="名义值"><input required name=tolerance type=number step=any placeholder="± 公差"><input name=truth type=number step=any placeholder="可选真值"></div><button class=go :disabled="!cal">测量并带入联合检测</button></form><article v-if="meas"><strong>{{fmt(meas.diameter_mm)}} mm · {{meas.label}}</strong>绝对误差 {{fmt(meas.absolute_error_mm)}} mm</article>
+<p>同一标准件每次重新拍照，保持标定及量具真值一致。建议至少 10 次。</p>
+<button :disabled="repids.length<2" @click="repeatStats">统计重复性（{{repids.length}} 次）</button>
+<button @click="repids=[];repeat=null">另起一组</button>
+<article v-if="repeat">MAE {{fmt(repeat.mae_mm)}} mm · 样本标准差 {{fmt(repeat.sample_sd_mm)}} mm</article>
+<details><summary>量测数据</summary><pre>{{meas}}</pre></details></section></div>
+<section v-if="tab===2"><h2>最近 100 次检测</h2><table><tr v-for="h in hist"><td>{{h.time}}</td><td>{{h.product}}</td><td>{{h.reviews}} 条复核</td><td><button @click="open(h.id)">查看报告</button></td></tr></table></section>
+<section v-if="tab===3"><h2>质量知识库 · 工单和项目案例</h2><form class=row @submit.prevent="search"><input placeholder="输入关键词，如模态冲突" v-model="q"><button>混合检索</button></form><article v-for="x in refs">{{x.source}} · 段落 {{x.paragraph}}<h2>{{x.title}}</h2>{{x.text}}</article><p v-if="refs&&refs.length===0">未找到依据，请补充资料。</p></section>
+<div class=cols v-if="tab===4"><section><h2>增强视觉模型</h2>
+<select v-model="ds" @change="vis=null;key=samples.find(x=>x.ds==ds).key"><option value="D01">PCB · 局部复判</option><option value="D02">未知异常 · 空间校准</option><option value="D03">铸件 · ResNet18 基线</option></select>
+<select v-model="key" @change="vis=null"><option v-for="s in samples.filter(x=>x.ds==ds)" :value="s.key">{{s.key}}</option></select>
+<button class=go :disabled="busy" @click="visualRun">运行视觉复判</button><p></p>
+<article v-if="vis"><strong>{{vis.status}}</strong>分数 {{fmt(vis.score)}} · 阈值 {{fmt(vis.threshold)}}<br>模型 {{vis.model_version}}<br>参考标签 {{samples.find(x=>x.key==key)?.truth}}</article>
+<p>PCB 显示阈值以上的预测框，异常图显示相对响应强度。热图不能替代真实标注。</p>
+</section><section><h2>原件与预测</h2><canvas id="preview" style="height:auto;max-height:540px;object-fit:contain" v-show="vis"></canvas>
+<img v-if="!vis&&key" style="height:310px" :src="'/api/cases/'+ds+'/'+key+'/media/thumb'">
+<details v-if="vis"><summary>判定详情</summary><pre>{{ JSON.stringify(vis,(k,v)=>k=="heat"?undefined:v,2) }}</pre></details></section></div>
+<section v-if="tab===5"><h2>水泵声音复测</h2><p>16 kHz PCM WAV，首声道，最长取前 10 秒，短片补零。高召回筛查只提示复核。</p>
+<form @submit.prevent="audioRun"><input type=file required name=file accept=".wav"><button class=go>分析录音</button></form><p></p>
+<article v-if="upload"><strong>{{upload.label=='abnormal'?'声音异常':'正常范围'}}</strong>异常分数 {{fmt(upload.score)}} · 类别置信度 {{fmt(upload.confidence)}} · 有效时长 {{upload.segment_s[1]}} 秒<p>{{upload.review_band?'处于复测区间或无信号，请复核。':'本结果仅作教学验证。'}}</p></article>
+<div v-for="(v,k) in plots"><small>{{k}}</small><canvas :id="k"></canvas></div></section></main>
+<script>
+async function api(path,data){
+ let res=await fetch('/station/'+path,!data?{}:data instanceof FormData?{method:'POST',body:data}:{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json'}})
+ let x=await res.json();if(!res.ok)throw Error(x.detail||'请求失败');return x
+}
+const app=Vue.createApp({
+data:()=>({tabs:['联合检测','相机与量测','历史与复核','知识检索','视觉复判','泵声上传'],tab:0,ds:'D01',samples:[],key:'',vis:null,upload:null,repids:[],repeat:null,mode:'模拟圆周',diam:20,cal:null,meas:null,mid:null,plots:{},err:'',r:null,busy:false,hist:[],refs:null,q:'',pairs:[],pair:1,t:{product_id:'PUMP-001',batch_id:'B-01',pairing_type:'synthetic'},rev:{reviewer:'',action:'复测',opinion:''}}),
+async mounted(){let data=await api('cases');this.pairs=data.pairs;this.samples=data.samples;this.key=this.samples[0].key;this.pick(1)},
+methods:{
+fmt:x=>x?.toFixed(3)??'—',
+pick(i){this.pair=i;let p=this.pairs[i];this.t.pair_id=p.inspection_id;this.t.visual=p.visual;this.t.audio=p.audio;this.r=null;this.plots={}},
+async run(){this.err='';this.busy=true;this.plots={};this.r=null;try{if(this.mode=='标定实测'&&!this.mid)throw Error('请先完成标定测量');this.r=await api('inspect',{...this.t,diameter:this.mode=='模拟圆周'?this.diam:null,measurement_id:this.mode=='标定实测'?this.mid:null})}finally{this.busy=false}},
+async calibrate(e){this.err='';this.repids=[];this.repeat=null;this.cal=null;this.mid=null;this.meas=null;this.cal=await api('calibrate',new FormData(e.target))},
+async measure(e){this.err='';this.mid=null;this.meas=await api('measure/'+this.cal.calibration_id,new FormData(e.target));this.mid=this.meas.measurement_id;this.repids.push(this.mid);this.repeat=null;this.mode='标定实测';this.r=null},
+async review(){this.err='';this.r=await api('review/'+this.r.inspection_id,this.rev);this.rev.opinion=''},
+async history(){this.hist=await api('history')},
+async open(id){let r=await api('report/'+id);this.pick(Math.max(0,this.pairs.findIndex(p=>p.visual==r.product_info.visual)));this.t={...r.product_info};this.diam=this.t.diameter;this.mid=this.t.measurement_id;this.mode=this.mid?'标定实测':this.diam?'模拟圆周':'缺失';this.r=r;this.tab=0},
+async search(){this.err='';this.refs=await api('search?q='+encodeURIComponent(this.q))},
+async repeatStats(){this.err='';this.repeat=await api('repeatability',{ids:this.repids})},
+async visualRun(){
+ this.err='';this.busy=true;let key=this.key,ds=this.ds
+ try{let v=await api('vision/'+key),im=new Image();im.src='/api/cases/'+ds+'/'+key+'/media/original';await im.decode()
+ if(key!=this.key||this.tab!=4)return;this.vis=v;await this.$nextTick()
+ let c=document.getElementById('preview'),g=c.getContext('2d');c.width=im.width;c.height=im.height;g.drawImage(im,0,0)
+ g.strokeStyle='#23ffaf';g.lineWidth=2;g.font='bold 14px Arial'
+ for(let b of v.defects){let [x,y,u,w]=b.bbox;g.strokeRect(x,y,u-x,w-y);let s=b.class+' '+b.confidence.toFixed(2);g.fillStyle='#082637';g.fillRect(x,Math.max(0,y-18),g.measureText(s).width+6,18);g.fillStyle='#23ffaf';g.fillText(s,x+3,Math.max(14,y-4))}
+ if(v.heat){let max=Math.max(...v.heat.map(a=>Math.max(...a)))||1;v.heat.forEach((row,y)=>row.forEach((z,x)=>{g.fillStyle='rgba(255,60,0,'+Math.pow(z/max,3)*.86+')';g.fillRect(x*c.width/224,y*c.height/224,c.width/224+1,c.height/224+1)}))}
+ }finally{this.busy=false}},
+async audioRun(e){this.err='';this.upload=null;this.plots={};this.upload=await api('sound',new FormData(e.target));await this.draw(this.upload.features)},
+async features(){await this.draw((await api('sound/'+this.r.product_info.audio)).features)},
+async draw(data){this.plots=data;await this.$nextTick();for(let [k,v] of Object.entries(this.plots)){let c=document.getElementById(k),ctx=c.getContext('2d');if(k=='waveform'){c.width=v.length;c.height=110;ctx.fillStyle='#08786e';let m=Math.max(...v.map(Math.abs))||1;v.forEach((x,i)=>ctx.fillRect(i,55-50*x/m,1,100*x/m));continue}c.width=v[0].length;c.height=v.length;let a=v.flat(),min=Math.min(...a),d=Math.max(...a)-min||1;v.forEach((row,y)=>row.forEach((p,x)=>{let z=(p-min)/d;ctx.fillStyle='hsl('+(230-195*z)+',70%,'+(12+55*z)+'%)';ctx.fillRect(x,v.length-1-y,1,1)}))}}
+}})
+app.config.errorHandler=e=>{vm.err=e.message};const vm=app.mount('#app')
+</script></html>

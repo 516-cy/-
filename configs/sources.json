@@ -1,0 +1,7 @@
+{
+  "D01":{"name":"DeepPCB","folder":"D01_DeepPCB","task":"object_detection","model":"YOLO11n","source":"https://github.com/tangsanli5201/DeepPCB/tree/08e98c4db5922613fb97176eb3d6497d48260cb1","labels":["open","short","mousebite","spur","copper","pin-hole"]},
+  "D02":{"name":"MVTec AD","folder":"D02_MVTecAD","task":"anomaly_localization","model":"PatchCore","source":"https://www.mvtec.com/research-teaching/datasets/mvtec-ad","labels":["normal","anomaly"]},
+  "D03":{"name":"Casting","folder":"D03_Casting","task":"classification","model":"ResNet18","source":"https://www.kaggle.com/datasets/ravirajsinh45/real-life-industrial-dataset-of-casting-product","labels":["OK","NG"]},
+  "D04":{"name":"MIMII Pump","folder":"D04_MIMII_Pump","task":"audio_anomaly","model":"Log-Mel CNN","source":"https://doi.org/10.5281/zenodo.3384388","labels":["normal","abnormal"]},
+  "D05":{"name":"MIMII DUE Pump","folder":"D05_MIMII_DUE","task":"domain_shift","model":"Log-Mel CNN","source":"https://doi.org/10.5281/zenodo.4740355","labels":["normal","abnormal"]}
+}

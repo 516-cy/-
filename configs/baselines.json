@@ -1,0 +1,7 @@
+{
+  "D01":{"name":"YOLO11n","weights":"yolo11n.pt","epochs":45,"patience":12,"batch":8,"imgsz":640,"optimizer":"AdamW","lr0":0.0015,"lrf":0.03,"close_mosaic":8,"mosaic":0.3,"scale":0.25,"flipud":0.5,"fliplr":0.5,"hsv_h":0.0,"hsv_s":0.0,"hsv_v":0.12,"confidence":0.25,"nms_iou":0.55,"min_score":0.001,"match_iou":0.5},
+  "D02":{"name":"PatchCore","weights":"wide_resnet50_2-95faca4d.pth","size":224,"batch":12,"layers":[2,3],"patch":3,"candidates":12000,"coreset":768,"projection":64,"image_quantile":0.95,"pixel_quantile":0.995,"localization_iou":0.1},
+  "D03":{"name":"ResNet18","weights":"resnet18-f37072fd.pth","size":160,"epochs":8,"batch":48,"lr":0.0002,"threshold":0.5},
+  "D04":{"name":"Log-Mel CNN","sample_rate":16000,"seconds":10,"n_fft":1024,"hop":320,"n_mels":64,"channel":0,"epochs":30,"batch":32,"lr":0.001},
+  "D05":{"name":"Log-Mel CNN","frozen_from":"D04","tune_on_target":false}
+}
